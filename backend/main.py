@@ -1,0 +1,390 @@
+"""Small custom ADK Live bridge for the PlantPulse prototype.
+
+`adk web` remains the fastest development client. This bridge exists because
+the work-order safety boundary needs one extra browser signal: the custom
+client reports read-back completion only after its Web Audio queue drains.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import logging
+import math
+import os
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+# Load the backend configuration before importing ADK or the agent. ADK
+# selects its Gemini backend while the agent/runner are initialized, so loading
+# this later can make the process fall back to the Developer API path.
+from dotenv import load_dotenv
+
+BACKEND_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = BACKEND_ROOT.parent
+BACKEND_ENV_PATH = BACKEND_ROOT / ".env"
+load_dotenv(BACKEND_ENV_PATH, override=True)
+
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from google.adk.agents import LiveRequestQueue
+from google.adk.agents.run_config import RunConfig
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
+
+from plantpulse_agent.agent import root_agent
+from plantpulse_agent.services.work_orders import (
+    ActionState,
+    PendingActionNotFound,
+    SessionMismatch,
+)
+from plantpulse_agent.services.database import Database
+from plantpulse_agent.tools.agent_tools import (
+    complete_readback_after_playback,
+    get_work_order_service,
+    invalidate_readback_after_interrupt,
+)
+
+
+APP_NAME = "plantpulse_custom_live"
+FRONTEND_PATH = PROJECT_ROOT / "frontend" / "live.html"
+
+logger = logging.getLogger("plantpulse")
+logger.setLevel(logging.INFO)
+
+
+def _adc_diagnostics() -> dict[str, object]:
+    """Return ADC metadata without reading or logging tokens or credentials."""
+
+    try:
+        import google.auth
+
+        credentials, adc_project = google.auth.default(
+            quota_project_id=os.getenv("GOOGLE_CLOUD_PROJECT") or None,
+        )
+        return {
+            "available": True,
+            "credential_type": type(credentials).__name__,
+            "project": adc_project or "<unset>",
+            "quota_project": getattr(credentials, "quota_project_id", None) or "<unset>",
+        }
+    except Exception as error:  # pragma: no cover - depends on host ADC setup
+        return {
+            "available": False,
+            "credential_type": "<unavailable>",
+            "project": "<unset>",
+            "quota_project": "<unset>",
+            "error_type": type(error).__name__,
+        }
+
+
+def _safe_startup_config() -> dict[str, object]:
+    enterprise_mode = os.getenv("GOOGLE_GENAI_USE_ENTERPRISE", "").upper() == "TRUE"
+    vertex_mode = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").upper() == "TRUE"
+    developer_api_key_present = bool(
+        os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+    )
+    if enterprise_mode or vertex_mode:
+        auth_mode = "vertex_ai"
+    elif developer_api_key_present:
+        auth_mode = "gemini_developer_api"
+    else:
+        auth_mode = "unconfigured"
+
+    adc = _adc_diagnostics()
+    return {
+        "auth_mode": auth_mode,
+        "google_genai_use_enterprise": enterprise_mode,
+        "google_genai_use_vertexai": vertex_mode,
+        "developer_api_key_present": developer_api_key_present,
+        "google_cloud_project": os.getenv("GOOGLE_CLOUD_PROJECT", "<unset>"),
+        "google_cloud_location": os.getenv("GOOGLE_CLOUD_LOCATION", "<unset>"),
+        "model": os.getenv("PLANTPULSE_LIVE_MODEL", "<unset>"),
+        "retrieval_provider": os.getenv("PLANTPULSE_RETRIEVAL_PROVIDER", "local"),
+        "gemini_enterprise_app_configured": bool(
+            os.getenv("PLANTPULSE_ENTERPRISE_APP_ID")
+        ),
+        "gemini_enterprise_location": os.getenv(
+            "PLANTPULSE_ENTERPRISE_LOCATION", "global"
+        ),
+        "adc_available": adc["available"],
+        "adc_credential_type": adc["credential_type"],
+        "adc_project": adc["project"],
+        "adc_quota_project": adc["quota_project"],
+    }
+
+app = FastAPI(title="PlantPulse Live Prototype")
+session_service = InMemorySessionService()
+runner = Runner(app_name=APP_NAME, agent=root_agent, session_service=session_service)
+STARTUP_CONFIG = _safe_startup_config()
+logger.info(
+    "PlantPulse startup config: auth_mode=%s enterprise=%s vertex=%s "
+    "developer_api_key_present=%s project=%s location=%s model=%s "
+    "retrieval_provider=%s enterprise_app_configured=%s enterprise_location=%s "
+    "adc_available=%s adc_credential_type=%s adc_project=%s adc_quota_project=%s",
+    STARTUP_CONFIG["auth_mode"],
+    STARTUP_CONFIG["google_genai_use_enterprise"],
+    STARTUP_CONFIG["google_genai_use_vertexai"],
+    STARTUP_CONFIG["developer_api_key_present"],
+    STARTUP_CONFIG["google_cloud_project"],
+    STARTUP_CONFIG["google_cloud_location"],
+    STARTUP_CONFIG["model"],
+    STARTUP_CONFIG["retrieval_provider"],
+    STARTUP_CONFIG["gemini_enterprise_app_configured"],
+    STARTUP_CONFIG["gemini_enterprise_location"],
+    STARTUP_CONFIG["adc_available"],
+    STARTUP_CONFIG["adc_credential_type"],
+    STARTUP_CONFIG["adc_project"],
+    STARTUP_CONFIG["adc_quota_project"],
+)
+
+
+class ReadbackCompletionRequest(BaseModel):
+    pending_action_id: str
+    session_id: str
+    readback_text: str
+    playback_token: str
+
+
+class ReadbackInterruptRequest(BaseModel):
+    pending_action_id: str
+    session_id: str
+
+
+class SessionMetricsRequest(BaseModel):
+    session_id: str
+    first_audio_ms: float | None = None
+    retrieval_ms: float | None = None
+    readback_ms: float | None = None
+    confirmation_to_work_order_ms: float | None = None
+    total_task_ms: float | None = None
+    citation_correctness: float | None = None
+    task_success: bool = False
+    confirmation_safety: str | None = None
+    speech_recognition_observation: str | None = None
+    background_noise_condition: str | None = None
+    estimated_cost_usd: float | None = None
+    notes: str | None = None
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(FRONTEND_PATH)
+
+
+@app.get("/transcript-store.js")
+async def transcript_store() -> FileResponse:
+    return FileResponse(PROJECT_ROOT / "frontend" / "transcript-store.js")
+
+
+@app.get("/api/health")
+async def health() -> dict[str, object]:
+    return {"status": "ok", "agent": root_agent.name, "config": STARTUP_CONFIG}
+
+
+@app.get("/api/work-orders")
+async def work_orders() -> dict[str, object]:
+    return {"work_orders": get_work_order_service().list_work_orders()}
+
+
+@app.get("/api/session/{session_id}/summary")
+async def session_summary(session_id: str) -> dict[str, object]:
+    database = Database()
+    database.initialize()
+    service = get_work_order_service()
+    return {
+        "session_id": session_id,
+        "pending_actions": service.list_pending_actions(session_id),
+        "retrievals": database.retrievals_for_session(session_id),
+        "work_orders": service.list_work_orders(),
+        "metrics": database.metrics_for_session(session_id),
+    }
+
+
+def _validate_metric_values(request: SessionMetricsRequest) -> None:
+    values = {
+        "first_audio_ms": request.first_audio_ms,
+        "retrieval_ms": request.retrieval_ms,
+        "readback_ms": request.readback_ms,
+        "confirmation_to_work_order_ms": request.confirmation_to_work_order_ms,
+        "total_task_ms": request.total_task_ms,
+        "estimated_cost_usd": request.estimated_cost_usd,
+    }
+    for name, value in values.items():
+        if value is not None and (not math.isfinite(value) or value < 0):
+            raise HTTPException(status_code=400, detail=f"{name} must be a finite non-negative number")
+    if request.citation_correctness is not None and (
+        not math.isfinite(request.citation_correctness)
+        or not 0 <= request.citation_correctness <= 1
+    ):
+        raise HTTPException(status_code=400, detail="citation_correctness must be between 0 and 1")
+
+
+@app.post("/api/session/metrics")
+async def record_session_metrics(request: SessionMetricsRequest) -> dict[str, object]:
+    """Persist browser-observed evaluation values; omitted values stay null."""
+
+    if not request.session_id.strip():
+        raise HTTPException(status_code=400, detail="session_id is required")
+    _validate_metric_values(request)
+    database = Database()
+    database.initialize()
+    metric = database.record_session_metrics(
+        session_id=request.session_id,
+        recorded_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        first_audio_ms=request.first_audio_ms,
+        retrieval_ms=request.retrieval_ms,
+        readback_ms=request.readback_ms,
+        confirmation_to_work_order_ms=request.confirmation_to_work_order_ms,
+        total_task_ms=request.total_task_ms,
+        citation_correctness=request.citation_correctness,
+        task_success=request.task_success,
+        confirmation_safety=request.confirmation_safety,
+        speech_recognition_observation=request.speech_recognition_observation,
+        background_noise_condition=request.background_noise_condition,
+        estimated_cost_usd=request.estimated_cost_usd,
+        notes=request.notes,
+    )
+    return {"status": "RECORDED", "metric": metric}
+
+
+@app.get("/api/pending/{pending_action_id}/playback-token")
+async def playback_token(pending_action_id: str, session_id: str) -> dict[str, str]:
+    try:
+        action = get_work_order_service().get_pending(
+            pending_action_id,
+            session_id=session_id,
+        )
+    except (PendingActionNotFound, SessionMismatch) as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    if action.state is not ActionState.READBACK_IN_PROGRESS or not action.readback_completion_token:
+        raise HTTPException(status_code=409, detail="Read-back is not awaiting playback completion.")
+    return {"playback_token": action.readback_completion_token}
+
+
+@app.post("/api/readback/complete")
+async def complete_readback(request: ReadbackCompletionRequest) -> dict[str, object]:
+    result = complete_readback_after_playback(
+        pending_action_id=request.pending_action_id,
+        session_id=request.session_id,
+        readback_text=request.readback_text,
+        playback_token=request.playback_token,
+    )
+    if result["status"] == "NOT_COMPLETED":
+        raise HTTPException(status_code=409, detail=result["message"])
+    return result
+
+
+@app.post("/api/readback/interrupt")
+async def interrupt_readback(request: ReadbackInterruptRequest) -> dict[str, object]:
+    result = invalidate_readback_after_interrupt(
+        pending_action_id=request.pending_action_id,
+        session_id=request.session_id,
+    )
+    if result["status"] == "NOT_RESET":
+        raise HTTPException(status_code=409, detail=result["message"])
+    return result
+
+
+async def _ensure_session(user_id: str, session_id: str) -> None:
+    if not await session_service.get_session(
+        app_name=APP_NAME,
+        user_id=user_id,
+        session_id=session_id,
+    ):
+        await session_service.create_session(
+            app_name=APP_NAME,
+            user_id=user_id,
+            session_id=session_id,
+        )
+
+
+@app.websocket("/ws/{user_id}/{session_id}")
+async def live_websocket(websocket: WebSocket, user_id: str, session_id: str) -> None:
+    await websocket.accept()
+    await _ensure_session(user_id, session_id)
+    live_request_queue = LiveRequestQueue()
+    run_config = RunConfig(
+        response_modalities=[types.Modality.AUDIO],
+        input_audio_transcription=types.AudioTranscriptionConfig(),
+        output_audio_transcription=types.AudioTranscriptionConfig(),
+        session_resumption=types.SessionResumptionConfig(),
+    )
+
+    async def upstream_task() -> None:
+        try:
+            while True:
+                raw_message = await websocket.receive_text()
+                message = json.loads(raw_message)
+                if "blob" in message:
+                    blob = message["blob"]
+                    live_request_queue.send_realtime(
+                        types.Blob(
+                            mime_type=blob.get("mime_type", "audio/pcm;rate=16000"),
+                            data=base64.b64decode(blob["data"]),
+                        )
+                    )
+                elif message.get("audio_stream_end"):
+                    live_request_queue.send_audio_stream_end()
+                elif "text" in message:
+                    live_request_queue.send_content(
+                        types.Content(parts=[types.Part(text=message["text"])])
+                    )
+        except WebSocketDisconnect:
+            live_request_queue.close()
+        except (ValueError, KeyError, base64.binascii.Error) as error:
+            live_request_queue.close()
+            if websocket.client_state.name == "CONNECTED":
+                await websocket.send_json({"serverError": str(error)})
+
+    async def downstream_task() -> None:
+        try:
+            async for event in runner.run_live(
+                user_id=user_id,
+                session_id=session_id,
+                live_request_queue=live_request_queue,
+                run_config=run_config,
+            ):
+                payload = json.loads(event.model_dump_json(exclude_none=True, by_alias=True))
+                payload["plantpulse"] = {
+                    "server_timestamp_ms": round(time.time() * 1000, 2),
+                }
+                # This server-side event is the confirmation provenance
+                # boundary. The browser may display the transcription, but a
+                # model-generated tool argument alone can never authorize an
+                # action without a finalized utterance recorded here.
+                input_transcription = payload.get("inputTranscription") or {}
+                if input_transcription.get("finished") and input_transcription.get("text"):
+                    Database().record_user_utterance(
+                        session_id=session_id,
+                        text=str(input_transcription["text"]),
+                        captured_at=datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+                    )
+                    payload["plantpulse"]["input_utterance_recorded"] = True
+                await websocket.send_json(payload)
+        except WebSocketDisconnect:
+            pass
+        except Exception as error:  # pragma: no cover - exercised by cloud failures
+            if websocket.client_state.name == "CONNECTED":
+                await websocket.send_json({"serverError": str(error)})
+
+    upstream = asyncio.create_task(upstream_task())
+    downstream = asyncio.create_task(downstream_task())
+    try:
+        done, pending = await asyncio.wait(
+            {upstream, downstream},
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*done, *pending, return_exceptions=True)
+    finally:
+        live_request_queue.close()
+        for task in (upstream, downstream):
+            if not task.done():
+                task.cancel()

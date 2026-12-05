@@ -1,0 +1,103 @@
+{
+  "dataset_label": "SYNTHETIC DEMONSTRATION DATA — NOT ACTUAL INDUSTRIAL OPERATING INSTRUCTIONS",
+  "documents": [
+    {
+      "document_id": "MAN-COMP-003",
+      "title": "Line 3 Compressor Operating Manual",
+      "version": "1.2",
+      "approval_status": "APPROVED_SYNTHETIC",
+      "equipment_id": "COMP-L3-01",
+      "production_line": "LINE-3",
+      "effective_date": "2026-10-01",
+      "document_type": "equipment_manual",
+      "source_type": "synthetic_manual",
+      "source_reference": "synthetic://plantpulse/knowledge/MAN-COMP-003",
+      "sections": ["Operating context", "Normal checks", "Escalation boundary"],
+      "content": "Synthetic demonstration manual for the Line 3 compressor. The operator may record visible pressure indications, unusual sound, and alarm state. Do not open guards, adjust relief devices, or work on energized equipment from this document. Follow the approved safety procedure and escalate when a condition is outside the approved inspection workflow."
+    },
+    {
+      "document_id": "SOP-COMP-001",
+      "title": "Compressor Pressure-Drop Troubleshooting SOP",
+      "version": "2.0",
+      "approval_status": "APPROVED_SYNTHETIC",
+      "equipment_id": "COMP-L3-01",
+      "production_line": "LINE-3",
+      "effective_date": "2026-11-15",
+      "document_type": "safety_critical_sop",
+      "source_type": "synthetic_sop",
+      "source_reference": "synthetic://plantpulse/knowledge/SOP-COMP-001",
+      "sections": ["Initial observation", "Safe inspection request", "Escalation"],
+      "content": "Synthetic demonstration SOP. For a reported pressure drop, record the line, equipment identifier, displayed indication, active alarm, and time observed. Request a qualified maintenance inspection through the approved work-order process. Stop and escalate if the safety procedure applies, if the indication is unclear, or if the condition changes. This document does not authorize equipment intervention or provide operating thresholds."
+    },
+    {
+      "document_id": "SOP-SAFETY-001",
+      "title": "Compressor Safety and Escalation Procedure",
+      "version": "1.4",
+      "approval_status": "APPROVED_SYNTHETIC",
+      "equipment_id": "COMP-L3-01",
+      "production_line": "LINE-3",
+      "effective_date": "2026-09-20",
+      "document_type": "safety_procedure",
+      "source_type": "synthetic_sop",
+      "source_reference": "synthetic://plantpulse/knowledge/SOP-SAFETY-001",
+      "sections": ["Before inspection", "Stop and escalate", "Reporting"],
+      "content": "Synthetic demonstration safety procedure. Only qualified personnel may perform maintenance. Follow site isolation and permit controls before any physical inspection. Stop the task and contact the shift supervisor for an alarm, leak, unusual vibration, uncertainty, or conflicting instruction. Record observations in the maintenance system after the area is safe."
+    },
+    {
+      "document_id": "HIST-2026-014",
+      "title": "Historical Line 3 Compressor Pressure-Drop Incident",
+      "version": "1.0",
+      "approval_status": "APPROVED_SYNTHETIC_RECORD",
+      "equipment_id": "COMP-L3-01",
+      "production_line": "LINE-3",
+      "effective_date": "2026-11-12",
+      "document_type": "historical_maintenance_ticket",
+      "source_type": "synthetic_ticket",
+      "source_reference": "synthetic://plantpulse/knowledge/HIST-2026-014",
+      "sections": ["Reported symptom", "Recorded inspection", "Outcome"],
+      "content": "Synthetic demonstration maintenance record. A Line 3 technician reported a pressure-drop indication during a shift change. The record shows that the team captured the alarm state and requested a qualified inspection. The historical record is supporting evidence only; it is not an instruction and does not establish a diagnosis for a new event."
+    },
+    {
+      "document_id": "HIST-2026-018",
+      "title": "Historical Compressor Filter Restriction Record",
+      "version": "1.0",
+      "approval_status": "APPROVED_SYNTHETIC_RECORD",
+      "equipment_id": "COMP-L3-01",
+      "production_line": "LINE-3",
+      "effective_date": "2026-10-28",
+      "document_type": "historical_maintenance_ticket",
+      "source_type": "synthetic_ticket",
+      "source_reference": "synthetic://plantpulse/knowledge/HIST-2026-018",
+      "sections": ["Reported symptom", "Maintenance finding", "Follow-up"],
+      "content": "Synthetic demonstration maintenance record. A prior Line 3 compressor ticket involved a pressure-related complaint and a subsequent qualified inspection of the filtration path. The record must not be treated as proof that the current event has the same cause. Escalate when symptoms differ or information is incomplete."
+    },
+    {
+      "document_id": "SHIFT-L3-001",
+      "title": "Line 3 Previous Shift Handover Notes",
+      "version": "2026-12-05-AM",
+      "approval_status": "SYNTHETIC_SHIFT_NOTE",
+      "equipment_id": "COMP-L3-01",
+      "production_line": "LINE-3",
+      "effective_date": "2026-12-05",
+      "document_type": "shift_handover",
+      "source_type": "synthetic_shift_log",
+      "source_reference": "synthetic://plantpulse/knowledge/SHIFT-L3-001",
+      "sections": ["Open observation", "Next shift request"],
+      "content": "Synthetic demonstration shift note. The previous shift requested that the next technician observe the Line 3 compressor pressure indication and report any change through the approved maintenance workflow. This informal note is not a safety instruction and must not override an approved procedure."
+    },
+    {
+      "document_id": "PM-COMP-002",
+      "title": "Compressor Preventive Maintenance Checklist",
+      "version": "1.1",
+      "approval_status": "APPROVED_SYNTHETIC",
+      "equipment_id": "COMP-L3-01",
+      "production_line": "LINE-3",
+      "effective_date": "2026-08-01",
+      "document_type": "preventive_maintenance",
+      "source_type": "synthetic_checklist",
+      "source_reference": "synthetic://plantpulse/knowledge/PM-COMP-002",
+      "sections": ["Scheduled review", "Recordkeeping", "Escalation"],
+      "content": "Synthetic demonstration checklist for scheduled compressor review. Record the equipment identifier, visible indicators, alarm history, and inspection outcome in the approved system. A preventive checklist does not replace the incident-specific safety procedure and does not authorize unscheduled intervention."
+    }
+  ]
+}

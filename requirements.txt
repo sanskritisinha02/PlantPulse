@@ -1,0 +1,4 @@
+# ADK includes the Google Gen AI SDK used by its Live API integration.
+# The exact version used for the first milestone smoke test.
+google-adk==2.16.0
+python-dotenv==1.2.4
