@@ -2,9 +2,9 @@
 
 **Speak. Understand. Act.**
 
-**Team Lone twin** · Sanskriti Sinha · Build with Google Gemini (Hack2skill)
+**Team Lone twin** · Sanskriti Sinha · Build with Google Gemini
 
-**PS01 — Voice-Powered Enterprise Knowledge & Decision Agent**
+**PS01 · Voice-Powered Enterprise Knowledge & Decision Agent**
 
 [Open the working PlantPulse prototype](https://plantpulse-qnotr7twya-uc.a.run.app/). The landing page is publicly reachable. If the reviewer gate is enabled, use the reviewer access supplied through the submission.
 
