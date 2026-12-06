@@ -1,8 +1,11 @@
 import json
+import os
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from plantpulse_agent.agent import root_agent
 from plantpulse_agent.services.database import Database
@@ -13,6 +16,11 @@ from plantpulse_agent.tools import agent_tools
 class AgentToolIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
+        self.provider_environment = patch.dict(
+            os.environ,
+            {"PLANTPULSE_RETRIEVAL_PROVIDER": "local"},
+        )
+        self.provider_environment.start()
         agent_tools._work_order_service = WorkOrderService(
             Database(Path(self.temp_dir.name) / "plantpulse.db")
         )
@@ -29,12 +37,13 @@ class AgentToolIntegrationTests(unittest.TestCase):
         agent_tools._work_order_service = None
         agent_tools._retrieval_database = Database()
         self.temp_dir.cleanup()
+        self.provider_environment.stop()
 
     def record_utterance(self, text):
         agent_tools.get_work_order_service().database.record_user_utterance(
             session_id=self.context.session.id,
             text=text,
-            captured_at="2026-12-06T10:00:01.123456+00:00",
+            captured_at=datetime.now(timezone.utc).isoformat(timespec="microseconds"),
         )
 
     def test_agent_exposes_prototype_tools(self):
@@ -130,6 +139,50 @@ class AgentToolIntegrationTests(unittest.TestCase):
             proposal["action"]["supporting_document_ids"],
             self.context.state["plantpulse_last_retrieval"]["document_ids"],
         )
+
+    @patch("plantpulse_agent.tools.agent_tools.search_discovery_engine")
+    def test_direct_enterprise_search_provider_is_used_without_local_substitution(
+        self,
+        search_mock,
+    ):
+        search_mock.return_value = {
+            "retrieval_provider": "GEMINI_ENTERPRISE_DISCOVERY_ENGINE_SEARCH",
+            "retrieval_mode": "GEMINI_ENTERPRISE_DISCOVERY_ENGINE_SEARCH",
+            "grounding_status": "GEMINI_ENTERPRISE",
+            "retrieval_duration_ms": 12.3,
+            "serving_config": "engine/plantpulse/servingConfigs/default_search",
+            "results": [
+                {
+                    "document_id": "SOP-COMP-001",
+                    "title": "Compressor Pressure-Drop Troubleshooting SOP",
+                    "version": "2.0",
+                    "approval_status": "APPROVED_SYNTHETIC",
+                    "equipment_id": "COMP-L3-01",
+                    "production_line": "LINE-3",
+                    "document_type": "safety_critical_sop",
+                    "relevant_section": "Initial observation",
+                    "supporting_excerpt": "Record the line and active alarm.",
+                    "source_reference": "synthetic://plantpulse/knowledge/SOP-COMP-001",
+                    "retrieval_mode": "GEMINI_ENTERPRISE_DISCOVERY_ENGINE_SEARCH",
+                }
+            ],
+        }
+        with patch.dict(os.environ, {"PLANTPULSE_RETRIEVAL_PROVIDER": "enterprise_search"}):
+            response = agent_tools.search_maintenance_knowledge(
+                "Line 3 compressor pressure drop",
+                "COMP-L3-01",
+                "LINE-3",
+                self.context,
+            )
+
+        search_mock.assert_called_once()
+        self.assertEqual(
+            response["retrieval_provider"],
+            "GEMINI_ENTERPRISE_DISCOVERY_ENGINE_SEARCH",
+        )
+        self.assertEqual(response["grounding_status"], "GEMINI_ENTERPRISE")
+        self.assertEqual(response["results"][0]["document_id"], "SOP-COMP-001")
+        self.assertNotIn("fallback_reason", response)
 
     def test_unknown_equipment_requires_clarification_without_persisting(self):
         proposal = agent_tools.prepare_work_order(

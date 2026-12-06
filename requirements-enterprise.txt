@@ -1,3 +1,4 @@
 # Optional: install only after a Gemini Enterprise app/data store and access
 # have been confirmed. The adapter uses the official AssistantServiceClient.
-google-cloud-discoveryengine
+google-cloud-discoveryengine==0.20.8
+google-cloud-firestore==2.34.2

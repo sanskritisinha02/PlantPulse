@@ -64,15 +64,15 @@ regional `us-central1` endpoint. The model/endpoint choice has not yet been
 validated by a billable model request.
 
 Gemini Enterprise is not the same service as Gemini Live. Current Google Cloud
-documentation describes an existing Gemini Enterprise app connected to a data
-store and programmatic retrieval through Discovery Engine's
-`AssistantServiceClient.stream_assist()`. It requires Discovery Engine API
-access, IAM permissions, an existing app, and Gemini Enterprise licensing.
-Those prerequisites remain blocked by the read-only 403 and are intentionally
-not provisioned by this milestone. The supported programmatic path is
-Discovery Engine `AssistantServiceClient.stream_assist()` against an existing
-Gemini Enterprise app; local lexical search is explicitly labeled as a
-temporary synthetic fallback.
+documentation describes a Gemini Enterprise app connected to a data store and
+programmatic retrieval through Discovery Engine's
+`AssistantServiceClient.stream_assist()`. The approved provisioning created
+the global `plantpulse` app and its connected
+`plantpulse-maintenance-knowledge` data store, and read-only verification
+found seven indexed documents. The ADC account's user-license assignment and
+some caller IAM checks remain to be confirmed. Local lexical search is still
+explicitly labeled as a synthetic fallback because both live responses
+returned answer text without usable source citations.
 
 ## Current local implementation
 
@@ -122,6 +122,11 @@ Inspection-only steps:
    `roles/discoveryengine.agentspaceUser` or `roles/discoveryengine.user`.
    A narrow custom role must include `discoveryengine.assistants.assist` and,
    for attached data-store search, `discoveryengine.servingConfigs.search`.
-5. If all access is approved, upload only the synthetic dataset and connect it
-   to the existing app. Then record the engine/app ID and location for the
-   `AssistantServiceClient.stream_assist()` adapter.
+5. Current provisioning result: the approved global data store
+   `plantpulse-maintenance-knowledge` and application `plantpulse` now exist,
+   and the seven prepared synthetic documents imported successfully. The
+   adapter reached the app once, but that first response exposed a citation
+   schema mismatch; the parser is corrected locally and remains pending a
+   future approved live validation. Keep the runtime provider local until that
+   validation is complete. See `docs/gemini-enterprise-integration.md` for the
+   evidence record and exact limitation.

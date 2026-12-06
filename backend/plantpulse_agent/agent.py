@@ -61,6 +61,11 @@ For a valid work-order request, use this exact sequence:
 4. Wait for the application to report that playback is complete.
 5. Ask for explicit confirmation. Only then call confirm_work_order.
 6. Report success only when that tool returns a persisted work-order number.
+If begin_work_order_readback returns status error, does not return
+READBACK_IN_PROGRESS, or does not return readback_text, do not read the
+proposal back yourself and do not ask for confirmation. Tell the technician
+that the server could not start the required read-back and leave the action
+unexecutable until the application retries it safely.
 If confirmation is ambiguous or negative, do not execute. If the application
 reports that playback has not completed, do not retry execution; repeat the
 read-back through the application flow. If details change, prepare a fresh
@@ -69,6 +74,13 @@ proposal. Use cancel_work_order when the technician declines.
 Never instruct the technician to bypass safety procedures or directly control
 equipment. When information is insufficient, recommend following the approved
 site safety procedure and escalating to a qualified supervisor.
+
+For this demonstration, listen carefully for the maintenance terms Line 3,
+compressor, pressure drop, COMP-L3-01, work order, confirm, and ruko, including
+Hindi/Hinglish pronunciation variants. Treat speech-recognition alternatives
+as uncertain unless the equipment identifier and requested action are clear.
+Repeat the value back or ask a short clarification rather than silently
+converting an uncertain identifier into COMP-L3-01 or another known value.
 """,
     tools=[
         search_maintenance_knowledge,

@@ -37,6 +37,8 @@
       .badge { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: .78rem; white-space: nowrap; }
       .badge.live { color: var(--teal); border-color: #236d60; background: var(--teal-soft); }
       .badge.warn { color: var(--amber); border-color: #735b2d; background: #3b2d16; }
+      .badge.error { color: var(--red); border-color: #763b45; background: #351d28; }
+      .badge.muted { color: var(--muted); border-color: #3a4d57; background: #182832; }
       .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
       .dashboard { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(330px, .85fr); gap: 16px; align-items: start; }
       .panel { background: linear-gradient(145deg, #122839, var(--panel)); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: 0 12px 32px #0000001e; }
@@ -71,99 +73,250 @@
       .state { color: var(--teal); font-weight: 750; }
       .state.warn { color: var(--amber); }
       .state.error { color: var(--red); }
+      .state.muted { color: var(--muted); }
+      .state.muted { color: var(--muted); }
+      .state.success { color: #62e39a; }
+      .badge.muted { color: var(--muted); border-color: #3a4d57; background: #182832; }
       .events { max-height: 170px; overflow: auto; margin: 0; color: #a9c2cc; font: .75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
       .footer-note { margin-top: 16px; color: #7896a2; font-size: .75rem; line-height: 1.5; }
       @media (max-width: 980px) { .dashboard { grid-template-columns: 1fr; } .transcript { max-height: 520px; } }
       @media (max-width: 1180px) { .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
       @media (max-width: 600px) { .shell { width: min(100% - 20px, 1440px); padding-top: 15px; } header { align-items: flex-start; flex-direction: column; } .header-status { justify-content: flex-start; } .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .message { width: 96%; } }
+
+      /* Product-quality presentation layer: the runtime and backend remain unchanged. */
+      body { background: radial-gradient(circle at 84% -10%, #17435a 0, transparent 34rem), linear-gradient(180deg, #07131f 0%, #091722 100%); }
+      .shell { width: min(1500px, calc(100% - 40px)); padding-top: 28px; }
+      header { align-items: center; margin-bottom: 18px; }
+      .pulse { width: 48px; height: 48px; border-radius: 15px; background: #0d2c38; font-size: 28px; }
+      .brand-kicker { color: var(--teal); font-size: .68rem; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; }
+      h1 { font-size: clamp(1.8rem, 3vw, 2.35rem); }
+      .tagline { font-size: .9rem; }
+      .header-status { align-items: center; }
+      .provider-badge { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+      .dashboard { grid-template-columns: minmax(0, 1.18fr) minmax(360px, .82fr); gap: 18px; }
+      .panel { border-color: #23465a; border-radius: 18px; padding: 18px; background: linear-gradient(145deg, #112b3d 0%, #0d1f2e 100%); box-shadow: 0 16px 38px #0000002a; }
+      .panel + .panel { margin-top: 18px; }
+      .panel-title h2 { font-size: .9rem; text-transform: uppercase; letter-spacing: .1em; }
+      .panel-title small { font-size: .72rem; }
+      .voice-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; min-height: 192px; overflow: hidden; position: relative; }
+      .voice-panel::after { content: ''; position: absolute; width: 260px; height: 260px; right: 12%; top: -170px; border-radius: 50%; background: #27d1ae12; pointer-events: none; }
+      .voice-copy { position: relative; z-index: 1; }
+      .voice-copy h2 { font-size: 1.26rem; letter-spacing: -.02em; }
+      .voice-copy p { margin-top: 8px; max-width: 560px; color: var(--muted); line-height: 1.55; }
+      .voice-status { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--teal); font-size: .8rem; font-weight: 800; }
+      .voice-orb-wrap { position: relative; z-index: 1; display: grid; justify-items: center; gap: 10px; min-width: 150px; }
+      .voice-orb { display: grid; place-items: center; width: 104px; height: 104px; border: 1px solid #327f78; border-radius: 50%; background: radial-gradient(circle, #1f806e 0%, #12413f 45%, #0b2632 72%); box-shadow: 0 0 0 10px #27d1ae0b, 0 0 42px #27d1ae24; transition: border-color .2s, box-shadow .2s, transform .2s; }
+      .voice-orb::before { content: '⌁'; color: var(--teal); font-size: 48px; line-height: 1; }
+      .voice-orb[data-state='speaking'], .voice-orb[data-state='thinking'] { animation: pulse-orb 1.6s ease-in-out infinite; }
+      .voice-orb[data-state='interrupted'] { border-color: var(--amber); box-shadow: 0 0 0 10px #f5bd5c12, 0 0 42px #f5bd5c26; }
+      .voice-orb[data-state='error'] { border-color: var(--red); box-shadow: 0 0 0 10px #ff7b7b12, 0 0 42px #ff7b7b24; }
+      .orb-label { color: var(--muted); font-size: .76rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+      @keyframes pulse-orb { 50% { transform: scale(1.04); box-shadow: 0 0 0 16px #27d1ae08, 0 0 52px #27d1ae38; } }
+      .controls { position: relative; z-index: 1; margin-top: 16px; }
+      .controls button { min-height: 44px; }
+      .transcript { min-height: 410px; max-height: 560px; padding-right: 8px; scrollbar-color: #2f596b transparent; }
+      .message { margin: 13px 0; padding: 13px 15px; border-radius: 15px; }
+      .message.user { background: linear-gradient(135deg, #1a4961, #17384f); }
+      .message.agent { background: linear-gradient(135deg, #174441, #123638); }
+      .message-label { color: #8dd6ca; }
+      .metric-grid { gap: 10px; }
+      .metric { min-height: 78px; padding: 12px; border-color: #28536a; }
+      .metric strong { font-size: 1.02rem; }
+      .context-card { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+      .context-card .context-value { color: var(--text); font-size: 1.05rem; font-weight: 800; }
+      .context-card .context-label { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .09em; }
+      .data-list { gap: 10px; max-height: 430px; overflow: auto; padding-right: 3px; }
+      .data-card { border-color: #285268; background: #0c1d2a; }
+      .source-card { padding: 0; overflow: hidden; }
+      .source-card summary { display: flex; align-items: center; gap: 8px; padding: 12px; cursor: pointer; list-style: none; }
+      .source-card summary::-webkit-details-marker { display: none; }
+      .source-card summary::before { content: '›'; color: var(--teal); font-size: 1.25rem; transition: transform .15s; }
+      .source-card[open] summary::before { transform: rotate(90deg); }
+      .source-summary { min-width: 0; }
+      .source-summary strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; }
+      .source-summary code { display: block; margin-top: 3px; }
+      .source-body { padding: 0 12px 12px 38px; }
+      .source-body p { margin-top: 7px; }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chip { display: inline-flex; padding: 4px 7px; border: 1px solid #2c5f70; border-radius: 999px; color: #a8f2df; background: #12333b; font: .7rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .state.awaiting { color: var(--amber); }
+      .state.success { color: #62e39a; }
+      .awaiting-card { border-color: #896b35; background: linear-gradient(145deg, #2d2717, #172331); }
+      .history-panel summary, .diagnostics-panel summary { cursor: pointer; color: var(--muted); font-weight: 800; list-style: none; }
+      .history-panel summary::-webkit-details-marker, .diagnostics-panel summary::-webkit-details-marker { display: none; }
+      .history-panel summary::before, .diagnostics-panel summary::before { content: '›'; display: inline-block; margin-right: 8px; color: var(--teal); transition: transform .15s; }
+      .history-panel[open] summary::before, .diagnostics-panel[open] summary::before { transform: rotate(90deg); }
+      .history-panel .data-list, .diagnostics-panel .events { margin-top: 14px; }
+      .diagnostics-panel { background: #0a1a26; }
+      .events { max-height: 220px; padding: 10px; border: 1px solid #1e3b4c; border-radius: 10px; background: #07131d; }
+      .footer-note { line-height: 1.55; }
+      .build-badge { color: #b7cbd3; border-color: #2b4654; background: #10222d; }
+      .dashboard { align-items: stretch; }
+      .left-column, .right-column { min-width: 0; }
+      .left-column .conversation-panel { height: 100%; min-height: 610px; }
+      .right-column { display: grid; gap: 18px; align-content: start; }
+      .right-column > .panel { margin-top: 0; min-width: 0; }
+      .secondary-workspace { display: grid; gap: 18px; margin-top: 18px; }
+      .metrics-strip { width: 100%; }
+      .metrics-strip .metric-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .evaluation-panel summary, .history-panel summary, .diagnostics-panel summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .evaluation-panel summary { cursor: pointer; color: var(--text); font-weight: 800; list-style: none; }
+      .evaluation-panel summary::-webkit-details-marker { display: none; }
+      .evaluation-panel summary::before { content: '›'; margin-right: auto; color: var(--teal); transition: transform .15s; }
+      .evaluation-panel[open] summary::before { transform: rotate(90deg); }
+      .evaluation-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+      .evaluation-grid .status-row, .diagnostic-grid .status-row { display: block; padding: 12px; border: 1px solid #203f50; border-radius: 10px; background: #0b1c29; }
+      .evaluation-grid .status-row span:last-child, .diagnostic-grid .status-row span:last-child { display: block; margin-top: 6px; text-align: left; }
+      .diagnostic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+      .voice-panel { grid-template-columns: minmax(0, 1fr) minmax(300px, 330px); min-height: 154px; padding: 14px 18px; }
+      .voice-panel { margin-bottom: 16px; }
+      .voice-copy p { max-width: 680px; margin-top: 4px; line-height: 1.35; }
+      .voice-status { margin-top: 8px; }
+      .voice-orb-wrap { grid-template-columns: 132px 1fr; align-items: center; justify-items: stretch; gap: 13px; min-width: 300px; }
+      .voice-orb { width: 128px; height: 128px; }
+      .voice-orb::before { font-size: 60px; }
+      .orb-actions { display: grid; gap: 10px; align-content: center; }
+      .orb-actions .controls { margin-top: 0; }
+      .orb-actions .controls button { padding: 9px 12px; }
+      .success-card { border-color: #2a765b; background: linear-gradient(145deg, #12372f, #0d2726); }
+      .success-card h3 { color: #8af0b5; }
+      .access-gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: #06121dcc; backdrop-filter: blur(8px); }
+      .access-gate[hidden] { display: none; }
+      .access-card { width: min(420px, 100%); padding: 24px; border: 1px solid #2d6170; border-radius: 18px; background: linear-gradient(145deg, #122f40, #0b1d2a); box-shadow: 0 24px 70px #0008; }
+      .access-card p { margin-top: 8px; color: var(--muted); line-height: 1.45; }
+      .access-card label { display: block; margin-top: 18px; color: var(--muted); font-size: .8rem; font-weight: 750; }
+      .access-card input { width: 100%; margin-top: 7px; padding: 12px; border: 1px solid #376378; border-radius: 10px; color: var(--text); background: #071622; font: inherit; }
+      .access-card .controls { margin-top: 14px; }
+      .access-error { min-height: 1.2em; color: var(--red) !important; font-size: .8rem; }
+      @media (max-width: 980px) { .dashboard { grid-template-columns: 1fr; } .voice-panel { grid-template-columns: 1fr auto; } }
+      @media (max-width: 1180px) { .dashboard { grid-template-columns: minmax(0, 1.1fr) minmax(330px, .9fr); } .evaluation-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .diagnostic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 980px) { .dashboard { grid-template-columns: 1fr; } .left-column .conversation-panel { min-height: 0; } .voice-panel { grid-template-columns: 1fr; } .voice-orb-wrap { justify-self: start; } }
+      @media (max-width: 640px) { .shell { width: min(100% - 18px, 1500px); padding-top: 15px; } .voice-orb-wrap { grid-template-columns: 110px 1fr; min-width: 0; } .voice-orb { width: 110px; height: 110px; } .header-status { justify-content: flex-start; } .evaluation-grid, .diagnostic-grid { grid-template-columns: 1fr; } .metrics-strip .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .message { width: 98%; } }
     </style>
   </head>
   <body>
+    <div class="access-gate" id="accessGate" hidden>
+      <form class="access-card" id="accessForm">
+        <h2>PlantPulse demo access</h2>
+        <p>Enter the access code supplied for this private hackathon demonstration.</p>
+        <label for="accessCode">Access code</label>
+        <input id="accessCode" name="access_code" type="password" autocomplete="one-time-code" required />
+        <p class="access-error" id="accessError" aria-live="polite"></p>
+        <div class="controls"><button class="primary" type="submit">Unlock demo</button></div>
+      </form>
+    </div>
     <div class="shell">
       <header>
         <div>
-          <div class="brand-mark"><div class="pulse">⌁</div><div><h1>PlantPulse</h1><p class="tagline">Speak. Understand. Act.</p></div></div>
+          <div class="brand-mark"><div class="pulse">⌁</div><div><div class="brand-kicker">Industrial maintenance copilot</div><h1>PlantPulse</h1><p class="tagline">Speak. Understand. Act.</p></div></div>
         </div>
-        <div class="header-status"><span class="badge warn">Synthetic demo data</span><span class="badge" id="connectionBadge"><span class="dot"></span><span id="status">Disconnected</span></span></div>
+        <div class="header-status"><span class="badge warn">Synthetic demo data</span><span class="badge provider-badge" id="headerProviderBadge">Provider loading…</span><span class="badge build-badge">Build 2026.12.06 · v0.1.0-prototype</span><span class="badge muted" id="connectionBadge"><span class="dot"></span><span id="status">Disconnected</span></span></div>
       </header>
 
-      <section class="panel control-panel">
-        <div class="control-copy">
-          <h2>Plant-floor voice assistant</h2>
-          <p>Speak in English, Hindi, or Hinglish. Read-back confirmation becomes valid only after this browser drains the complete audio queue.</p>
+      <section class="panel voice-panel">
+        <div class="voice-copy">
+          <div class="panel-title"><h2>Voice workspace</h2><small>Hands-busy maintenance mode</small></div>
+          <p>Ask in English, Hindi, or Hinglish. PlantPulse retrieves synthetic maintenance knowledge and waits for spoken confirmation before creating a work order.</p>
         </div>
-        <div class="controls"><button class="primary" id="start">Start microphone</button><button class="secondary" id="stop" disabled>Stop</button></div>
+        <div class="voice-orb-wrap">
+          <div class="voice-orb" id="voiceOrb" data-state="disconnected" aria-hidden="true"></div>
+          <div class="orb-actions">
+            <span class="orb-label">Live voice</span>
+            <div class="voice-status"><span class="dot"></span><span id="voiceState" class="state muted" aria-live="polite">Disconnected</span></div>
+            <div class="controls"><button class="primary" id="start" aria-label="Start microphone">Start microphone</button><button class="secondary" id="stop" aria-label="Stop microphone" disabled>Stop</button></div>
+          </div>
+        </div>
       </section>
 
       <main class="dashboard">
-        <section>
-          <div class="panel">
+        <section class="left-column">
+          <div class="panel conversation-panel">
             <div class="panel-title"><h2>Conversation</h2><small id="sessionLabel">Session starting…</small></div>
             <div id="transcript" class="transcript"><div class="empty" id="transcriptEmpty">Start the microphone and ask about the Line 3 compressor pressure drop.</div></div>
           </div>
-          <div class="panel">
-            <div class="panel-title"><h2>Measured latency</h2><small>Browser-observed, not a target</small></div>
-            <div class="metric-grid">
-              <div class="metric"><label>Speech end → first audio</label><strong id="firstAudioMetric">—</strong></div>
-              <div class="metric"><label>Knowledge retrieval</label><strong id="retrievalMetric">—</strong></div>
-              <div class="metric"><label>Read-back playback</label><strong id="readbackMetric">—</strong></div>
-              <div class="metric"><label>Confirmation → WO</label><strong id="confirmationMetric">—</strong></div>
-              <div class="metric"><label>Total task completion</label><strong id="totalTaskMetric">—</strong></div>
-            </div>
-            <p class="footer-note">Measurements begin only when the browser receives the corresponding Live or tool event. No placeholder values are shown.</p>
-          </div>
         </section>
 
-        <aside>
+        <aside class="right-column">
           <div class="panel">
-            <div class="panel-title"><h2>Connection</h2><small>Runtime diagnostics</small></div>
-            <div class="status-row"><span>Transport</span><span id="transportState" class="state">Disconnected</span></div>
-            <div class="status-row"><span>Activity</span><span id="activityState" class="state">Idle</span></div>
-            <div class="status-row"><span>Retrieval provider</span><span id="providerState" class="state">Unknown</span></div>
-            <div class="status-row"><span>Session</span><span id="sessionState" class="muted">—</span></div>
+            <div class="panel-title"><h2>Equipment context</h2><small>Validated from demo metadata</small></div>
+            <div id="equipmentContext" class="data-card context-card"><div><div class="context-label">Equipment</div><div class="context-value">Not identified</div></div><span class="badge">Awaiting input</span></div>
           </div>
 
-          <div class="panel">
-            <div class="panel-title"><h2>Evaluation evidence</h2><small id="metricRunState">No run recorded</small></div>
-            <div class="status-row"><span>Task outcome</span><span id="taskOutcome" class="muted">Not measured</span></div>
-            <div class="status-row"><span>Citation review</span><span id="citationOutcome" class="muted">Not assessed</span></div>
-            <div class="status-row"><span>Equipment</span><span id="equipmentOutcome" class="muted">Not identified</span></div>
-            <div class="status-row"><span>Noise condition</span><span id="noiseOutcome" class="muted">Not recorded</span></div>
-            <div class="status-row"><span>Estimated cost / task</span><span id="costOutcome" class="muted">Not measured</span></div>
-            <p class="footer-note">Speech recognition accuracy, citation correctness, noise condition and cost stay unreported until a reviewer records them from an actual run.</p>
+          <div class="panel pending-panel">
+            <div class="panel-title"><h2>Pending work order</h2><small id="confirmationState">None</small></div>
+            <div id="pending" class="data-list"><p class="muted">No pending proposal.</p></div>
           </div>
 
-          <div class="panel">
+          <div class="panel knowledge-panel">
             <div class="panel-title"><h2>Knowledge sources</h2><small id="sourceCount">0 results</small></div>
             <div id="knowledge" class="data-list"><p class="muted">No retrieval results yet.</p></div>
           </div>
 
           <div class="panel">
-            <div class="panel-title"><h2>Pending work order</h2><small id="confirmationState">None</small></div>
-            <div id="pending" class="data-list"><p class="muted">No pending proposal.</p></div>
-          </div>
-
-          <div class="panel">
-            <div class="panel-title"><h2>Created work orders</h2><small id="workOrderCount">0 persisted</small></div>
+            <div class="panel-title"><h2>Latest created work order</h2><small id="workOrderCount">0 persisted</small></div>
             <div id="workOrders" class="data-list"><p class="muted">No persisted work orders loaded.</p></div>
           </div>
-
-          <div class="panel"><div class="panel-title"><h2>Event trace</h2><small>Safe local diagnostics</small></div><pre id="events" class="events"></pre></div>
         </aside>
       </main>
+
+      <section class="secondary-workspace">
+        <section class="panel metrics-strip">
+          <div class="panel-title"><h2>Measured latency</h2><small>Browser-observed, not a target</small></div>
+          <div class="metric-grid">
+            <div class="metric"><label>Speech end → first audio</label><strong id="firstAudioMetric">—</strong></div>
+            <div class="metric"><label>Knowledge retrieval</label><strong id="retrievalMetric">—</strong></div>
+            <div class="metric"><label>Read-back playback</label><strong id="readbackMetric">—</strong></div>
+            <div class="metric"><label>Confirmation → WO</label><strong id="confirmationMetric">—</strong></div>
+            <div class="metric"><label>Total task completion</label><strong id="totalTaskMetric">—</strong></div>
+          </div>
+          <p class="footer-note">Measurements begin only when the browser receives the corresponding Live or tool event. No placeholder values are shown.</p>
+        </section>
+
+        <details class="panel evaluation-panel">
+          <summary>Evaluation evidence <small id="metricRunState">No run recorded</small></summary>
+          <div class="evaluation-grid">
+            <div class="status-row"><span>Task outcome</span><span id="taskOutcome" class="muted">Not measured</span></div>
+            <div class="status-row"><span>Citation review</span><span id="citationOutcome" class="muted">Not assessed</span></div>
+            <div class="status-row"><span>Equipment</span><span id="equipmentOutcome" class="muted">Not identified</span></div>
+            <div class="status-row"><span>Noise condition</span><span id="noiseOutcome" class="muted">Not recorded</span></div>
+            <div class="status-row"><span>Estimated cost / task</span><span id="costOutcome" class="muted">Not measured</span></div>
+          </div>
+          <p class="footer-note">Speech recognition accuracy, citation correctness, noise condition and cost stay unreported until a reviewer records them from an actual run.</p>
+        </details>
+
+        <details class="panel history-panel">
+          <summary>Historical work orders</summary>
+          <div id="historyWorkOrders" class="data-list"><p class="muted">No historical work orders loaded.</p></div>
+        </details>
+
+        <details class="panel diagnostics-panel">
+          <summary>Developer diagnostics</summary>
+          <div class="diagnostic-grid">
+            <div class="status-row"><span>Transport</span><span id="transportState" class="state muted">Disconnected</span></div>
+            <div class="status-row"><span>Activity</span><span id="activityState" class="state muted">Disconnected</span></div>
+            <div class="status-row"><span>Retrieval provider</span><span id="providerState" class="state">Provider loading…</span></div>
+            <div class="status-row"><span>Session</span><span id="sessionState" class="muted">—</span></div>
+          </div>
+          <pre id="events" class="events"></pre>
+        </details>
+      </section>
     </div>
     <script src="/transcript-store.js"></script>
+    <script src="/live-runtime.js"></script>
     <script>
       const $ = id => document.getElementById(id);
+      const {AudioPlaybackController, TurnLatencyTracker, dedupeKnowledgeResults, isExplicitConfirmationCandidate, shouldAcceptReadback, canQueueAudio} = PlantPulseLiveRuntime;
       const state = {
         socket: null, inputContext: null, outputContext: null, processor: null, microphone: null,
         sessionId: crypto.randomUUID(), userId: 'prototype-user',
         transcript: new PlantPulseTranscriptStore(), messages: [], currentTurnId: null, inputTurnActive: false,
-        pending: null, retrievals: [], workOrders: [], savedMetric: null, activeSources: new Set(), nextPlaybackTime: 0,
+        pending: null, retrievals: [], workOrders: [], historicalWorkOrders: [], savedMetric: null, playback: null,
         pendingReadbackText: null, readbackAudioSeen: false, turnComplete: false,
-        waitingForFirstAudio: false, configuredProvider: null, seenReadbacks: new Set(), seenAmbiguousResponses: new Set(), seenWorkOrders: new Set(),
-        metrics: { taskStart: null, speechEndedAt: null, firstAudioAt: null, readbackStartedAt: null, confirmationAt: null, readbackDuration: null, confirmationToWorkOrder: null, totalTaskDuration: null, taskOutcome: 'NOT_MEASURED' }
+        configuredProvider: null, seenReadbacks: new Set(), seenAmbiguousResponses: new Set(), seenWorkOrders: new Set(),
+        latency: new TurnLatencyTracker(), responseTurnId: null, outputTurnId: null, taskTurnId: null, readbackEpoch: 0,
+        metrics: { taskStart: null, readbackStartedAt: null, confirmationAt: null, readbackDuration: null, confirmationToWorkOrder: null, totalTaskDuration: null, taskOutcome: 'NOT_MEASURED' }
       };
+      let demoAccessGranted = false;
       $('sessionLabel').textContent = `Session ${state.sessionId.slice(0, 8)}`;
       $('sessionState').textContent = state.sessionId.slice(0, 12);
 
@@ -171,26 +324,45 @@
         const line = `${new Date().toLocaleTimeString()} ${message}`;
         $('events').textContent = `${line}\n${$('events').textContent}`.slice(0, 5000);
       }
+      function statusTone(label, kind = 'state') {
+        const normalized = String(label || '').toLowerCase();
+        if (kind === 'error' || normalized.includes('error')) return 'error';
+        if (normalized === 'connecting' || normalized === 'awaiting confirmation' || normalized === 'interrupted') return 'warn';
+        if (normalized === 'completed') return 'success';
+        if (normalized === 'disconnected' || normalized === 'idle') return 'muted';
+        return kind === 'warn' ? 'warn' : '';
+      }
       function setConnection(label, kind = 'state') {
         $('status').textContent = label; $('transportState').textContent = label;
-        $('transportState').className = `state ${kind === 'error' ? 'error' : kind === 'warn' ? 'warn' : ''}`;
-        $('connectionBadge').className = `badge ${kind === 'error' ? 'warn' : label === 'Connected' || label === 'Listening' ? 'live' : ''}`;
+        const tone = statusTone(label, kind);
+        $('transportState').className = `state ${tone}`;
+        const badgeTone = tone === 'error' ? 'error' : tone === 'warn' ? 'warn' : tone === 'muted' ? 'muted' : label === 'Connected' || label === 'Listening' ? 'live' : '';
+        $('connectionBadge').className = `badge ${badgeTone}`;
       }
       function setActivity(label, kind = 'state') {
         $('activityState').textContent = label;
-        $('activityState').className = `state ${kind === 'error' ? 'error' : kind === 'warn' ? 'warn' : ''}`;
+        const tone = statusTone(label, kind);
+        $('activityState').className = `state ${tone}`;
+        $('voiceState').textContent = label;
+        $('voiceState').className = `state ${tone}`;
+        $('voiceOrb').dataset.state = String(label).toLowerCase().replace(/\s+/g, '-');
       }
       function measuredDuration(end, start) {
         if (!Number.isFinite(end) || !Number.isFinite(start) || end < start) return null;
         return end - start;
       }
-      function ms(value) { return Number.isFinite(value) && value >= 0 ? `${Math.round(value)} ms` : 'Not measured'; }
-      function upsertTranscript(speaker, text, finished) {
-        const turnId = state.currentTurnId || 'turn-system';
-        if (state.transcript.upsert(speaker, text, finished, turnId)) {
+      function ms(value) {
+        if (!Number.isFinite(value) || value < 0) return 'Not measured';
+        return value >= 1000 ? `${(value / 1000).toFixed(2)} s` : `${Math.round(value)} ms`;
+      }
+      function upsertTranscript(speaker, text, finished, turnIdOverride) {
+        const turnId = turnIdOverride || (speaker === 'PlantPulse' ? state.outputTurnId || state.responseTurnId : state.currentTurnId) || 'turn-system';
+        const accepted = state.transcript.upsert(speaker, text, finished, turnId);
+        if (accepted) {
           state.messages = state.transcript.messages;
           renderTranscript();
         }
+        return accepted;
       }
       function renderTranscript() {
         const root = $('transcript'); root.textContent = '';
@@ -210,8 +382,14 @@
       function providerLabel(value) {
         const provider = String(value || '').toUpperCase();
         if (provider === 'LOCAL' || provider === 'LOCAL_SYNTHETIC' || provider.startsWith('LOCAL_')) return 'Local synthetic knowledge';
-        if (provider === 'GEMINI_ENTERPRISE' || provider === 'ENTERPRISE_STREAMASSIST') return 'Gemini Enterprise';
+        if (provider === 'ENTERPRISE_SEARCH' || provider === 'DISCOVERY_ENGINE_SEARCH' || provider === 'GEMINI_ENTERPRISE_DISCOVERY_ENGINE_SEARCH') return 'Gemini Enterprise Search';
+        if (provider === 'GEMINI_ENTERPRISE' || provider === 'ENTERPRISE_STREAMASSIST' || provider === 'GEMINI_ENTERPRISE_STREAMASSIST') return 'Gemini Enterprise';
         return value ? String(value) : 'Not reported';
+      }
+      function setProvider(value) {
+        const label = providerLabel(value);
+        $('providerState').textContent = label;
+        $('headerProviderBadge').textContent = label;
       }
       function retrievalDuration(retrieval) {
         return retrieval?.retrieval_duration_ms ?? retrieval?.duration_ms;
@@ -231,20 +409,28 @@
         });
         state.workOrders = [...byNumber.values()];
       }
+      function setPending(next) {
+        if (!next) return false;
+        if (state.pending?.state === 'EXECUTED' && next.state !== 'EXECUTED') return false;
+        state.pending = next;
+        return true;
+      }
       function renderKnowledge() {
         const root = $('knowledge'); root.textContent = '';
         const latest = state.retrievals[0];
-        $('sourceCount').textContent = `${state.retrievals.reduce((n, r) => n + (r.results || []).length, 0)} results`;
-        $('providerState').textContent = providerLabel(latest?.retrieval_provider || state.configuredProvider);
-        if (!latest || !(latest.results || []).length) { root.innerHTML = '<p class="muted">No retrieval results yet.</p>'; return; }
-        latest.results.forEach(result => {
-          const card = document.createElement('div'); card.className = 'data-card';
-          const title = document.createElement('h3'); title.textContent = result.title || 'Untitled returned source';
-          const meta = document.createElement('p'); meta.innerHTML = `<code>${escapeHtml(result.document_id || 'no-id')}</code> · v${escapeHtml(result.version || 'not returned')} · ${escapeHtml(result.approval_status || 'status not returned')}`;
-          const section = document.createElement('p'); section.textContent = `Section: ${result.relevant_section || 'not returned'} · Type: ${result.document_type || 'not returned'}`;
-          const excerpt = document.createElement('p'); excerpt.textContent = result.supporting_excerpt || 'No supporting passage returned.';
-          const ref = document.createElement('p'); ref.innerHTML = `<code>Source: ${escapeHtml(result.source_reference || 'reference not returned')}</code>`;
-          card.append(title, meta, section, excerpt, ref); root.appendChild(card);
+        const results = dedupeKnowledgeResults(state.retrievals);
+        $('sourceCount').textContent = `${results.length} unique sources`;
+        setProvider(latest?.retrieval_provider || state.configuredProvider);
+        if (!results.length) { root.innerHTML = '<p class="muted">No retrieval results yet.</p>'; return; }
+        results.forEach(result => {
+          const card = document.createElement('details'); card.className = 'source-card data-card';
+          const summary = document.createElement('summary');
+          const summaryText = document.createElement('span'); summaryText.className = 'source-summary';
+          summaryText.innerHTML = `<strong>${escapeHtml(result.title || 'Untitled returned source')}</strong><code>${escapeHtml(result.document_id || 'no-id')} · v${escapeHtml(result.version || 'not returned')}</code>`;
+          summary.appendChild(summaryText);
+          const body = document.createElement('div'); body.className = 'source-body';
+          body.innerHTML = `<p>${escapeHtml(result.document_type || 'Document type not returned')} · ${escapeHtml(result.approval_status || 'Approval status not returned')}</p><p><strong>Section:</strong> ${escapeHtml(result.relevant_section || 'Not returned')}</p><p>${escapeHtml(result.supporting_excerpt || 'No supporting passage returned.')}</p><p><code>Source: ${escapeHtml(result.source_reference || 'reference not returned')}</code></p>`;
+          card.append(summary, body); root.appendChild(card);
         });
       }
       function escapeHtml(value) { return String(value || '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char])); }
@@ -253,25 +439,51 @@
         const pending = state.pending;
         $('confirmationState').textContent = pending?.state || 'None';
         if (!pending) { root.innerHTML = '<p class="muted">No pending proposal.</p>'; return; }
-        const card = document.createElement('div'); card.className = 'data-card';
-        const sources = Array.isArray(pending.supporting_document_ids) ? pending.supporting_document_ids.join(', ') : 'none returned';
-        card.innerHTML = `<h3>${escapeHtml(pending.equipment_id || 'Equipment pending clarification')}</h3><p>Line: ${escapeHtml(pending.production_line || '—')}</p><p>Issue: ${escapeHtml(pending.issue_description || pending.message || '—')}</p><p>Action: ${escapeHtml(pending.recommended_inspection || '—')}</p><p>Priority: <strong>${escapeHtml(pending.priority || '—')}</strong></p><p>Sources: <code>${escapeHtml(sources)}</code></p><p>State: <span class="state">${escapeHtml(pending.state || pending.status || '—')}</span></p>`;
+        const executed = pending.state === 'EXECUTED';
+        const awaiting = pending.state === 'AWAITING_CONFIRMATION';
+        const card = document.createElement('div'); card.className = `data-card${executed ? ' success-card' : awaiting ? ' awaiting-card' : ''}`;
+        const sources = Array.isArray(pending.supporting_document_ids) ? pending.supporting_document_ids : [];
+        const sourceChips = sources.length ? `<div class="chip-row">${sources.map(source => `<span class="chip">${escapeHtml(source)}</span>`).join('')}</div>` : '<p class="muted">No source IDs returned.</p>';
+        const confirmation = awaiting ? '<p class="state awaiting"><strong>Say “Confirm” to create this work order.</strong></p>' : '';
+        const execution = executed && pending.work_order_number ? `<p class="state success"><strong>Persisted work order ${escapeHtml(pending.work_order_number)}</strong></p>` : '';
+        card.innerHTML = `<h3>${executed ? 'Work order created' : escapeHtml(pending.equipment_id || 'Equipment pending clarification')}</h3>${execution}<p>Equipment: ${escapeHtml(pending.equipment_id || 'Pending clarification')}</p><p>Line: ${escapeHtml(pending.production_line || '—')}</p><p>Issue: ${escapeHtml(pending.issue_description || pending.message || '—')}</p><p>Action: ${escapeHtml(pending.recommended_inspection || '—')}</p><p>Priority: <strong>${escapeHtml(pending.priority || '—')}</strong></p><p>Supporting sources</p>${sourceChips}${confirmation}<p>State: <span class="state ${awaiting ? 'awaiting' : executed ? 'success' : ''}">${escapeHtml(pending.state || pending.status || '—')}</span></p>`;
         root.appendChild(card);
+        renderEquipment(pending.equipment_id, pending.production_line, pending.state === 'EQUIPMENT_CLARIFICATION_REQUIRED' ? 'Clarification required' : 'Validated context');
+      }
+      function renderEquipment(equipmentId, productionLine, badgeText = 'Current context') {
+        const root = $('equipmentContext');
+        const equipment = equipmentId || state.workOrders[0]?.equipment_id;
+        const line = productionLine || state.workOrders[0]?.production_line;
+        if (!equipment) {
+          root.innerHTML = '<div><div class="context-label">Equipment</div><div class="context-value">Not identified</div></div><span class="badge">Awaiting input</span>';
+          $('equipmentOutcome').textContent = 'Not identified';
+          return;
+        }
+        root.innerHTML = `<div><div class="context-label">Equipment</div><div class="context-value">${escapeHtml(equipment)}</div><div class="muted">${escapeHtml(line || 'Line not returned')}</div></div><span class="badge live">${escapeHtml(badgeText)}</span>`;
+        $('equipmentOutcome').textContent = equipment;
+      }
+      function orderCard(order) {
+        const card = document.createElement('div'); card.className = 'data-card';
+        let sourceIds = [];
+        try { sourceIds = JSON.parse(order.source_document_ids || '[]'); } catch (_) {}
+        const sources = sourceIds.length ? `<div class="chip-row">${sourceIds.map(source => `<span class="chip">${escapeHtml(source)}</span>`).join('')}</div>` : '<p class="muted">No source IDs recorded.</p>';
+        card.innerHTML = `<h3>${escapeHtml(order.work_order_number)}</h3><p>${escapeHtml(order.equipment_id)} · ${escapeHtml(order.production_line)} · <strong>${escapeHtml(order.priority)}</strong></p><p>${escapeHtml(order.issue_description)}</p><p>Action: ${escapeHtml(order.recommended_inspection)}</p>${sources}<p>Status: <span class="state success">${escapeHtml(order.status)}</span></p>`;
+        return card;
       }
       function renderWorkOrders() {
         const root = $('workOrders'); root.textContent = ''; $('workOrderCount').textContent = `${state.workOrders.length} persisted`;
         if (!state.workOrders.length) { root.innerHTML = '<p class="muted">No persisted work orders loaded.</p>'; return; }
-        state.workOrders.forEach(order => {
-          const card = document.createElement('div'); card.className = 'data-card';
-          let sourceIds = [];
-          try { sourceIds = JSON.parse(order.source_document_ids || '[]'); } catch (_) {}
-          card.innerHTML = `<h3>${escapeHtml(order.work_order_number)}</h3><p>${escapeHtml(order.equipment_id)} · ${escapeHtml(order.production_line)} · <strong>${escapeHtml(order.priority)}</strong></p><p>${escapeHtml(order.issue_description)}</p><p>Action: ${escapeHtml(order.recommended_inspection)}</p><p>Sources: <code>${escapeHtml(sourceIds.join(', ') || 'none recorded')}</code></p><p>Status: <span class="state">${escapeHtml(order.status)}</span></p>`;
-          root.appendChild(card);
-        });
+        state.workOrders.forEach(order => root.appendChild(orderCard(order)));
+        renderEquipment(state.workOrders[0]?.equipment_id, state.workOrders[0]?.production_line, 'Created work order');
+      }
+      function renderHistory() {
+        const root = $('historyWorkOrders'); root.textContent = '';
+        if (!state.historicalWorkOrders.length) { root.innerHTML = '<p class="muted">No historical work orders loaded.</p>'; return; }
+        state.historicalWorkOrders.forEach(order => root.appendChild(orderCard(order)));
       }
       function renderMetrics() {
         const saved = state.savedMetric || {};
-        const firstAudio = state.metrics.firstAudioAt !== null && state.metrics.speechEndedAt !== null ? measuredDuration(state.metrics.firstAudioAt, state.metrics.speechEndedAt) : saved.first_audio_ms;
+        const firstAudio = state.taskTurnId ? state.latency.duration(state.taskTurnId) ?? saved.first_audio_ms : saved.first_audio_ms;
         const retrieval = retrievalDuration(state.retrievals[0]) ?? saved.retrieval_ms;
         const readback = state.metrics.readbackDuration ?? saved.readback_ms;
         const confirmation = state.metrics.confirmationToWorkOrder ?? saved.confirmation_to_work_order_ms;
@@ -283,7 +495,7 @@
         $('totalTaskMetric').textContent = ms(total);
         $('metricRunState').textContent = state.savedMetric ? 'Persisted browser run' : state.metrics.taskOutcome === 'COMPLETED' ? 'Current browser run' : 'No run recorded';
         $('taskOutcome').textContent = state.metrics.taskOutcome === 'COMPLETED' || saved.task_success ? 'Completed' : state.metrics.taskOutcome === 'NOT_MEASURED' ? 'Not measured' : 'In progress';
-        $('taskOutcome').className = state.metrics.taskOutcome === 'COMPLETED' || saved.task_success ? 'state' : 'muted';
+        $('taskOutcome').className = state.metrics.taskOutcome === 'COMPLETED' || saved.task_success ? 'state success' : 'muted';
         $('citationOutcome').textContent = saved.citation_correctness === null || saved.citation_correctness === undefined ? 'Not assessed' : `${Math.round(saved.citation_correctness * 100)}% reviewed`;
         $('equipmentOutcome').textContent = state.pending?.equipment_id || state.workOrders[0]?.equipment_id || 'Not identified';
         $('noiseOutcome').textContent = saved.background_noise_condition || 'Not recorded';
@@ -293,31 +505,35 @@
         try {
           const response = await fetch(`/api/session/${encodeURIComponent(state.sessionId)}/summary`);
           if (!response.ok) return;
-          const summary = await response.json(); mergeRetrievals(summary.retrievals || []); mergeWorkOrders(summary.work_orders || []); state.savedMetric = (summary.metrics || [])[0] || null;
+          const summary = await response.json(); mergeRetrievals(summary.retrievals || []); mergeWorkOrders(summary.work_orders || []); state.historicalWorkOrders = summary.historical_work_orders || []; state.savedMetric = (summary.metrics || [])[0] || null;
           const active = (summary.pending_actions || []).find(item => !['EXECUTED','CANCELLED','EXPIRED','FAILED'].includes(item.state));
-          if (active) state.pending = active; renderKnowledge(); renderPending(); renderWorkOrders(); renderMetrics();
+          if (active) setPending(active); renderKnowledge(); renderPending(); renderWorkOrders(); renderHistory(); renderMetrics();
         } catch (_) { /* The live stream remains useful if the summary endpoint is unavailable. */ }
       }
       function handleToolResponse(response) {
         if (!response) return;
         if (response.retrieval_id) {
-          const before = state.retrievals.length; mergeRetrievals([response]); renderKnowledge(); renderMetrics();
-          if (state.retrievals.length !== before) log(`Retrieval provider: ${providerLabel(response.retrieval_provider)}`);
+          const before = state.retrievals.length; mergeRetrievals([response]);
+          if (!state.taskTurnId) state.taskTurnId = state.responseTurnId || state.currentTurnId;
+          renderKnowledge(); renderMetrics();
+          if (state.retrievals.length !== before) log(`Retrieval provider: ${providerLabel(response.retrieval_provider)}; duration: ${ms(retrievalDuration(response))}`);
         }
         if (response.action && (response.action.pending_action_id || response.pending_action_id)) {
-          state.pending = {...(response.action || response), status: response.status}; renderPending();
+          const next = {...(response.action || response), status: response.status};
+          if (setPending(next)) renderPending();
         }
-        if (response.pending_action_id && response.readback_text && !state.seenReadbacks.has(`${response.pending_action_id}|${response.readback_text}`)) {
+        if (response.pending_action_id && response.readback_text && shouldAcceptReadback(state.pending, response.pending_action_id, response.readback_text)) {
+          state.readbackEpoch += 1;
           state.seenReadbacks.add(`${response.pending_action_id}|${response.readback_text}`);
-          state.pending = {...(state.pending || {}), ...response, state: 'READBACK_IN_PROGRESS'};
+          setPending({... (state.pending || {}), ...response, state: 'READBACK_IN_PROGRESS'});
           state.pendingReadbackText = response.readback_text; state.readbackAudioSeen = false; state.turnComplete = false; state.metrics.readbackStartedAt = performance.now();
-          renderPending(); log(`Read-back started for ${response.pending_action_id}`);
+          renderPending(); setActivity('Speaking'); log(`Read-back started for ${response.pending_action_id}`);
         }
         if (response.status === 'AWAITING_CONFIRMATION') {
-          state.pending = {...(state.pending || {}), ...(response.action || response), state: 'AWAITING_CONFIRMATION'}; renderPending();
+          if (setPending({... (state.pending || {}), ...(response.action || response), state: 'AWAITING_CONFIRMATION'})) { renderPending(); setActivity('Awaiting confirmation', 'warn'); }
         }
         if (response.status === 'EQUIPMENT_CLARIFICATION_REQUIRED') {
-          state.pending = response; renderPending(); log('Unknown equipment identifier; clarification required');
+          if (setPending(response)) { renderPending(); log('Unknown equipment identifier; clarification required'); }
         }
         if (response.work_order_number) {
           if (state.seenWorkOrders.has(response.work_order_number)) return;
@@ -327,23 +543,26 @@
           state.seenWorkOrders.add(response.work_order_number);
           state.workOrders.unshift({work_order_number: response.work_order_number, work_order_id: response.work_order_id, equipment_id: pendingBeforeExecution.equipment_id || '—', production_line: pendingBeforeExecution.production_line || '—', issue_description: pendingBeforeExecution.issue_description || '—', recommended_inspection: pendingBeforeExecution.recommended_inspection || '—', priority: pendingBeforeExecution.priority || '—', source_document_ids: JSON.stringify(pendingBeforeExecution.supporting_document_ids || []), status: 'OPEN'});
           state.metrics.taskOutcome = 'COMPLETED'; state.metrics.totalTaskDuration = state.metrics.taskStart ? performance.now() - state.metrics.taskStart : null;
-          state.pending = {...(state.pending || {}), state: 'EXECUTED'}; renderPending(); renderWorkOrders(); renderMetrics(); refreshSummary();
+          state.pending = {...(state.pending || {}), state: 'EXECUTED', work_order_number: response.work_order_number}; renderPending(); renderWorkOrders(); renderHistory(); renderMetrics(); setActivity('Listening'); refreshSummary();
           persistMetrics();
           log(`Persisted work order ${response.work_order_number}`);
         }
         if (response.status === 'NOT_EXECUTED' && response.decision === 'AMBIGUOUS') {
           const key = `${response.pending_action_id || ''}|${response.message || ''}`;
-          if (!state.seenAmbiguousResponses.has(key)) { state.seenAmbiguousResponses.add(key); state.pending = {...(state.pending || {}), state: 'AWAITING_CONFIRMATION'}; renderPending(); log('Ambiguous confirmation rejected'); }
+          if (!state.seenAmbiguousResponses.has(key)) { state.seenAmbiguousResponses.add(key); if (setPending({... (state.pending || {}), state: 'AWAITING_CONFIRMATION'})) { renderPending(); setActivity('Awaiting confirmation', 'warn'); log('Ambiguous confirmation rejected'); } }
         }
       }
       function maybeMeasureConfirmation(text) {
-        if (state.pending?.state === 'AWAITING_CONFIRMATION' && text && !state.metrics.confirmationAt) state.metrics.confirmationAt = performance.now();
+        if (state.pending?.state === 'AWAITING_CONFIRMATION' && isExplicitConfirmationCandidate(text) && !state.metrics.confirmationAt) {
+          state.metrics.confirmationAt = performance.now();
+          log('Explicit confirmation candidate received');
+        }
       }
       async function persistMetrics() {
         if (state.metrics.taskOutcome !== 'COMPLETED' || state.savedMetric) return;
         const payload = {
           session_id: state.sessionId,
-          first_audio_ms: measuredDuration(state.metrics.firstAudioAt, state.metrics.speechEndedAt),
+          first_audio_ms: state.taskTurnId ? state.latency.duration(state.taskTurnId) : null,
           retrieval_ms: retrievalDuration(state.retrievals[0]) ?? null,
           readback_ms: state.metrics.readbackDuration,
           confirmation_to_work_order_ms: state.metrics.confirmationToWorkOrder,
@@ -359,73 +578,130 @@
           const response = await fetch('/api/health');
           if (!response.ok) return;
           const health = await response.json(); state.configuredProvider = health.config?.retrieval_provider || null;
+          setProvider(state.configuredProvider);
           renderKnowledge();
         } catch (_) { /* The live stream remains useful if health is unavailable. */ }
       }
       function handleEvent(event) {
         if (event.serverError) { setConnection('Server error', 'error'); setActivity('Error', 'error'); log(`Server error: ${event.serverError}`); return; }
         const input = event.inputTranscription; const output = event.outputTranscription;
+        if (event.interrupted) {
+          log('Barge-in interruption received');
+          setActivity('Interrupted', 'warn');
+          const interruptedTurnId = state.outputTurnId || state.responseTurnId;
+          if (interruptedTurnId) state.latency.interrupt(interruptedTurnId);
+          state.transcript.interrupt('PlantPulse', interruptedTurnId);
+          state.messages = state.transcript.messages; renderTranscript(); stopPlayback(true);
+          state.outputTurnId = null; state.responseTurnId = null;
+        }
+        if (!event.interrupted && input?.text && state.playback?.activeCount() && state.responseTurnId) {
+          log('Client detected speech during playback; cancelling assistant audio');
+          state.latency.interrupt(state.responseTurnId); stopPlayback(true); state.outputTurnId = null; state.responseTurnId = null;
+        }
         if (input?.text) {
           if (!state.inputTurnActive) { state.currentTurnId = state.transcript.beginUserTurn(); state.inputTurnActive = true; }
           upsertTranscript('You', input.text, Boolean(input.finished)); setActivity(input.finished ? 'Thinking' : 'Listening');
           if (input.finished) {
-            const now = performance.now(); state.metrics.speechEndedAt = now; state.metrics.firstAudioAt = null; state.waitingForFirstAudio = true;
+            const now = performance.now(); state.responseTurnId = state.currentTurnId; state.latency.speechEnded(state.responseTurnId, now);
+            state.turnComplete = false; state.outputTurnId = null;
             state.inputTurnActive = false; if (!state.metrics.taskStart) state.metrics.taskStart = now; maybeMeasureConfirmation(input.text);
+            log(`User transcript finalized for ${state.currentTurnId}`);
           }
         }
-        if (output?.text) { upsertTranscript('PlantPulse', output.text, Boolean(output.finished)); setActivity('Speaking'); }
-        if (event.interrupted) { log('Barge-in interruption received'); state.transcript.interrupt('PlantPulse', state.currentTurnId); state.messages = state.transcript.messages; renderTranscript(); stopPlayback(true); return; }
-        for (const part of event.content?.parts || []) { if (part.inlineData?.data || part.inline_data?.data) enqueueAudio(part.inlineData?.data || part.inline_data.data); const response = responseObject(part); if (response) handleToolResponse(response); }
-        if (event.turnComplete) { state.turnComplete = true; if (!state.activeSources.size) setActivity('Listening'); maybeCompleteReadback(); }
+        if (!event.interrupted && output?.text) {
+          if (!state.outputTurnId) state.outputTurnId = state.responseTurnId || state.currentTurnId;
+          const accepted = upsertTranscript('PlantPulse', output.text, Boolean(output.finished), state.outputTurnId);
+          if (accepted && output.finished) log(`Assistant transcript finalized for ${state.outputTurnId}`);
+          setActivity('Speaking');
+        }
+        if (!event.interrupted) for (const part of event.content?.parts || []) { if (part.inlineData?.data || part.inline_data?.data) enqueueAudio(part.inlineData?.data || part.inline_data.data); const response = responseObject(part); if (response) handleToolResponse(response); }
+        if (event.turnComplete && !event.interrupted) { state.turnComplete = true; if (!state.playback?.activeCount()) setActivity('Listening'); maybeCompleteReadback(); }
       }
       function toBase64(buffer) { const bytes = new Uint8Array(buffer); let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte); return btoa(binary); }
       function floatToPcm16(input) { const buffer = new ArrayBuffer(input.length * 2); const view = new DataView(buffer); for (let i = 0; i < input.length; i++) { const sample = Math.max(-1, Math.min(1, input[i])); view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true); } return buffer; }
       function decodedPcm(base64) { const binary = atob(base64.replaceAll('-', '+').replaceAll('_', '/')); const bytes = new Uint8Array(binary.length); for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i); return new Int16Array(bytes.buffer); }
       function enqueueAudio(base64) {
-        if (!state.outputContext) return;
+        const responseTurnId = state.outputTurnId || state.responseTurnId;
+        if (!state.outputContext || !state.socket || !canQueueAudio(responseTurnId, state.socket.readyState === WebSocket.OPEN)) return;
         setActivity('Speaking');
         const audioArrival = performance.now();
-        if (state.waitingForFirstAudio && state.metrics.speechEndedAt !== null && audioArrival >= state.metrics.speechEndedAt) {
-          state.metrics.firstAudioAt = audioArrival; state.waitingForFirstAudio = false;
+        if (responseTurnId && state.latency.firstAudio(responseTurnId, audioArrival)) {
+          log(`First response audio for ${responseTurnId}: ${ms(state.latency.duration(responseTurnId))}`);
         }
         const pcm = decodedPcm(base64); const audio = state.outputContext.createBuffer(1, pcm.length, 24000); const channel = audio.getChannelData(0);
         for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768;
-        const source = state.outputContext.createBufferSource(); source.buffer = audio; source.connect(state.outputContext.destination);
-        const start = Math.max(state.outputContext.currentTime, state.nextPlaybackTime); source.start(start); state.nextPlaybackTime = start + audio.duration;
-        state.activeSources.add(source); if (state.pending?.state === 'READBACK_IN_PROGRESS') state.readbackAudioSeen = true;
-        source.onended = () => { state.activeSources.delete(source); if (!state.activeSources.size && state.turnComplete) setActivity('Listening'); maybeCompleteReadback(); };
+        state.playback.enqueue(audio); if (state.pending?.state === 'READBACK_IN_PROGRESS') state.readbackAudioSeen = true;
         renderMetrics();
       }
       function stopPlayback(interrupted = false) {
-        for (const source of state.activeSources) { try { source.stop(); } catch (_) {} }
-        state.activeSources.clear(); state.nextPlaybackTime = state.outputContext ? state.outputContext.currentTime : 0;
-        if (interrupted && state.pending?.pending_action_id) fetch('/api/readback/interrupt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pending_action_id:state.pending.pending_action_id, session_id:state.sessionId})}).then(() => { state.pending = {...state.pending, state:'PROPOSED'}; renderPending(); }).catch(() => {});
-        if (interrupted) { state.pendingReadbackText = null; state.readbackAudioSeen = false; state.turnComplete = false; state.metrics.readbackStartedAt = null; state.waitingForFirstAudio = false; }
+        const pendingId = state.pending?.pending_action_id;
+        const cancelledSources = state.playback?.cancel() || 0;
+        if (interrupted || cancelledSources) log(`Assistant audio cancellation: ${cancelledSources} active/queued source(s) stopped`);
+        if (interrupted && pendingId) {
+          const interruptEpoch = ++state.readbackEpoch;
+          fetch('/api/readback/interrupt', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pending_action_id:pendingId, session_id:state.sessionId})}).then(() => {
+            if (state.readbackEpoch === interruptEpoch && state.pending?.pending_action_id === pendingId && state.pending?.state !== 'EXECUTED') { setPending({...state.pending, state:'PROPOSED'}); renderPending(); }
+          }).catch(() => {});
+        }
+        if (interrupted) { state.pendingReadbackText = null; state.readbackAudioSeen = false; state.turnComplete = false; state.metrics.readbackStartedAt = null; }
       }
       async function maybeCompleteReadback() {
-        if (!state.turnComplete || state.activeSources.size || !state.pending?.pending_action_id || !state.pendingReadbackText || !state.readbackAudioSeen) return;
+        if (!state.turnComplete || state.playback?.activeCount() || !state.pending?.pending_action_id || !state.pendingReadbackText || !state.readbackAudioSeen) return;
         const id = state.pending.pending_action_id, text = state.pendingReadbackText; state.pendingReadbackText = null; state.readbackAudioSeen = false; state.turnComplete = false;
         try {
           const tokenResponse = await fetch(`/api/pending/${id}/playback-token?session_id=${encodeURIComponent(state.sessionId)}`); const token = await tokenResponse.json(); if (!tokenResponse.ok) throw new Error(token.detail || 'playback token unavailable');
           const response = await fetch('/api/readback/complete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pending_action_id:id, session_id:state.sessionId, readback_text:text, playback_token:token.playback_token})}); const result = await response.json();
-          if (!response.ok) throw new Error(result.detail || 'read-back completion rejected'); state.pending = {...(state.pending || {}), ...(result.action || {}), state: result.status}; state.metrics.readbackDuration = state.metrics.readbackStartedAt ? performance.now() - state.metrics.readbackStartedAt : NaN; renderPending(); renderMetrics(); log(`Read-back playback boundary: ${result.status}`);
+          if (!response.ok) throw new Error(result.detail || 'read-back completion rejected'); setPending({... (state.pending || {}), ...(result.action || {}), state: result.status}); state.metrics.readbackDuration = state.metrics.readbackStartedAt ? performance.now() - state.metrics.readbackStartedAt : NaN; renderPending(); renderMetrics(); log(`Read-back playback boundary: ${result.status}`);
         } catch (error) { log(`Read-back completion failed: ${error.message}`); }
       }
       async function start() {
+        if (!demoAccessGranted) { $('accessGate').hidden = false; $('accessCode').focus(); return; }
         try {
-          state.outputContext = new AudioContext({sampleRate: 24000}); state.inputContext = new AudioContext({sampleRate: 16000}); state.microphone = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1}});
+          setConnection('Connecting'); setActivity('Connecting');
+          state.outputContext = new AudioContext({sampleRate: 24000}); state.playback = new AudioPlaybackController(state.outputContext, {onEnded: () => { if (!state.playback.activeCount() && state.turnComplete) setActivity('Listening'); maybeCompleteReadback(); }}); state.inputContext = new AudioContext({sampleRate: 16000}); state.microphone = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true}});
           state.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/${state.userId}/${state.sessionId}`);
           state.socket.onopen = () => { setConnection('Connected'); setActivity('Listening'); log('Live WebSocket connected'); refreshSummary(); };
           state.socket.onmessage = message => handleEvent(JSON.parse(message.data));
           state.socket.onerror = () => { setConnection('Connection error', 'error'); log('WebSocket connection error'); };
-          state.socket.onclose = () => { setConnection('Disconnected', 'warn'); setActivity('Disconnected', 'warn'); log('Live WebSocket closed; no automatic retry was attempted'); };
+          state.socket.onclose = () => { stopPlayback(true); setConnection('Disconnected', 'warn'); setActivity('Disconnected', 'warn'); log('Live WebSocket closed; no automatic retry was attempted'); };
           const source = state.inputContext.createMediaStreamSource(state.microphone); state.processor = state.inputContext.createScriptProcessor(4096,1,1); const mute = state.inputContext.createGain(); mute.gain.value = 0;
           state.processor.onaudioprocess = event => { if (state.socket?.readyState === WebSocket.OPEN) state.socket.send(JSON.stringify({blob:{mime_type:'audio/pcm;rate=16000',data:toBase64(floatToPcm16(event.inputBuffer.getChannelData(0)))}})); };
           source.connect(state.processor); state.processor.connect(mute); mute.connect(state.inputContext.destination); $('start').disabled = true; $('stop').disabled = false; setConnection('Listening');
         } catch (error) { setConnection('Microphone error', 'error'); setActivity('Error', 'error'); log(error.message); }
       }
       function stop() { stopPlayback(false); state.processor?.disconnect(); state.microphone?.getTracks().forEach(track => track.stop()); state.inputContext?.close(); state.outputContext?.close(); state.socket?.close(); $('start').disabled = false; $('stop').disabled = true; setConnection('Disconnected', 'warn'); setActivity('Idle'); }
-      $('start').onclick = start; $('stop').onclick = stop; renderTranscript(); renderKnowledge(); renderPending(); renderWorkOrders(); renderMetrics(); refreshHealth(); refreshSummary();
+      async function initializeDemoAccess() {
+        try {
+          const fragment = location.hash.startsWith('#') ? location.hash.slice(1) : '';
+          const reviewerToken = new URLSearchParams(fragment).get('reviewer');
+          if (reviewerToken) {
+            const reviewerResponse = await fetch('/api/reviewer-access', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({reviewer_token:reviewerToken})});
+            history.replaceState({}, document.title, `${location.pathname}${location.search}`);
+            if (reviewerResponse.ok) {
+              demoAccessGranted = true; $('accessGate').hidden = true; refreshSummary(); return;
+            }
+            $('accessError').textContent = 'This reviewer link is expired or unavailable.';
+          }
+          const response = await fetch('/api/demo/status', {credentials: 'same-origin'});
+          const status = await response.json();
+          demoAccessGranted = !status.access_required || status.access_granted;
+          $('accessGate').hidden = demoAccessGranted;
+        } catch (_) {
+          demoAccessGranted = false;
+          $('accessGate').hidden = false;
+          $('accessError').textContent = 'Demo access status is unavailable.';
+        }
+      }
+      $('accessForm').onsubmit = async event => {
+        event.preventDefault(); $('accessError').textContent = '';
+        try {
+          const response = await fetch('/api/demo/access', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({access_code:$('accessCode').value})});
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.detail || 'Access denied');
+          demoAccessGranted = true; $('accessGate').hidden = true; $('accessCode').value = ''; refreshSummary();
+        } catch (error) { $('accessError').textContent = error.message; }
+      };
+      $('start').onclick = start; $('stop').onclick = stop; renderTranscript(); renderKnowledge(); renderPending(); renderWorkOrders(); renderHistory(); renderMetrics(); refreshHealth(); refreshSummary(); initializeDemoAccess();
     </script>
   </body>
 </html>

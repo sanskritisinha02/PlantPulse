@@ -43,10 +43,4 @@ duplicate paths create zero unauthorized rows.
 
 ## Current status
 
-The browser metrics persistence and display are implemented. The second
-owner-observed Live run produced `WO-0002` and an audited local retrieval of
-`1.11 ms`, but its first-audio value was invalid (`-50804 ms`) and its
-retrieval value was not shown in the UI. No new billable Live run was started
-for this corrective milestone, so corrected latency, speech-accuracy, noise,
-citation-score, cost-per-query, and manual-baseline numbers remain unreported
-until measured.
+The [local Live observations](demo-observation-2026-12-06.md) and [direct Gemini Enterprise Search smoke test](gemini-enterprise-integration.md) contain the recorded performance values. A controlled manual comparison, controlled noise tests, and end-to-end accuracy and cost assessments remain unmeasured.

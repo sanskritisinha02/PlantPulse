@@ -18,6 +18,22 @@ assert.equal(store.upsert('PlantPulse', 'I found the compressor SOP.', true, tur
 assert.equal(store.messages.length, 2);
 assert.equal(store.messages[1].text, 'I found the compressor SOP.');
 
+const duplicateResponseTurn = store.beginUserTurn();
+const duplicateResponse = 'According to the synthetic documents, request a qualified inspection. Is there anything else?';
+const duplicatedResponse = `${duplicateResponse} ${duplicateResponse}`;
+assert.equal(store.upsert('PlantPulse', duplicatedResponse, true, duplicateResponseTurn), true);
+assert.equal(store.messages.at(-1).text, duplicateResponse);
+
+const finalReplacementTurn = store.beginUserTurn();
+store.upsert('PlantPulse', 'The partial response was interrupted', false, finalReplacementTurn);
+assert.equal(store.upsert('PlantPulse', 'The complete replacement response.', true, finalReplacementTurn), true);
+assert.equal(store.messages.at(-1).text, 'The complete replacement response.');
+assert.equal(
+  store.upsert('PlantPulse', 'The complete replacement response!', true, finalReplacementTurn),
+  false,
+);
+assert.equal(store.upsert('PlantPulse', 'stale trailing fragment', false, finalReplacementTurn), false);
+
 const interruptedTurn = store.beginUserTurn();
 store.upsert('You', 'Ruko', true, interruptedTurn);
 store.upsert('PlantPulse', 'The previous answer was', false, interruptedTurn);

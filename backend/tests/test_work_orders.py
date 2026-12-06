@@ -144,6 +144,20 @@ class WorkOrderStateMachineTests(unittest.TestCase):
         self.assertEqual(persisted["work_order_number"], result.work_order_number)
         self.assertEqual(reopened.count_work_orders(), 1)
 
+    def test_work_orders_can_be_filtered_by_executing_session(self):
+        action = self.ready_for_confirmation()
+        self.record_utterance("Confirm")
+        result = self.service.confirm_and_execute(
+            action.pending_action_id,
+            session_id=self.session_id,
+            confirmation_text="Confirm",
+        )
+        self.assertEqual(
+            [item["work_order_number"] for item in self.service.list_work_orders_for_session(self.session_id)],
+            [result.work_order_number],
+        )
+        self.assertEqual(self.service.list_work_orders_for_session("other-session"), [])
+
     def test_model_confirmation_without_subsequent_user_utterance_is_rejected(self):
         action = self.ready_for_confirmation()
         with self.assertRaises(ConfirmationRejected) as error:
@@ -171,6 +185,12 @@ class ConfirmationClassifierTests(unittest.TestCase):
         self.assertEqual(classify_confirmation("Haan, confirm karo"), ConfirmationDecision.EXPLICIT_YES)
         self.assertEqual(classify_confirmation("Nahi, mat banao"), ConfirmationDecision.EXPLICIT_NO)
         self.assertEqual(classify_confirmation("Hmm"), ConfirmationDecision.AMBIGUOUS)
+
+    def test_unrelated_background_speech_cannot_be_confirmation(self):
+        self.assertEqual(
+            classify_confirmation("Please confirm the water cleaning"),
+            ConfirmationDecision.AMBIGUOUS,
+        )
 
 
 if __name__ == "__main__":

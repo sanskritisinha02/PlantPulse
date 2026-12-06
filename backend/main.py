@@ -28,7 +28,7 @@ PROJECT_ROOT = BACKEND_ROOT.parent
 BACKEND_ENV_PATH = BACKEND_ROOT / ".env"
 load_dotenv(BACKEND_ENV_PATH, override=True)
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from google.adk.agents import LiveRequestQueue
@@ -43,16 +43,21 @@ from plantpulse_agent.services.work_orders import (
     PendingActionNotFound,
     SessionMismatch,
 )
-from plantpulse_agent.services.database import Database
+from plantpulse_agent.services.demo_protection import get_demo_protection
 from plantpulse_agent.tools.agent_tools import (
     complete_readback_after_playback,
     get_work_order_service,
+    get_event_store,
     invalidate_readback_after_interrupt,
 )
 
 
 APP_NAME = "plantpulse_custom_live"
 FRONTEND_PATH = PROJECT_ROOT / "frontend" / "live.html"
+FRONTEND_CACHE_HEADERS = {
+    "Cache-Control": "no-store, max-age=0",
+    "Pragma": "no-cache",
+}
 
 logger = logging.getLogger("plantpulse")
 logger.setLevel(logging.INFO)
@@ -121,7 +126,22 @@ def _safe_startup_config() -> dict[str, object]:
 app = FastAPI(title="PlantPulse Live Prototype")
 session_service = InMemorySessionService()
 runner = Runner(app_name=APP_NAME, agent=root_agent, session_service=session_service)
+demo_protection = get_demo_protection()
 STARTUP_CONFIG = _safe_startup_config()
+STARTUP_CONFIG.update(
+    {
+        "storage_provider": os.getenv("PLANTPULSE_STORAGE_PROVIDER", "sqlite").lower(),
+        "demo_access_required": demo_protection.required,
+        "reviewer_access_configured": bool(
+            demo_protection.access_code and demo_protection.reviewer_access_expires_at
+        ),
+        "reviewer_access_expires_at": demo_protection.reviewer_access_expires_at or "<unset>",
+        "max_concurrent_live_sessions": demo_protection.max_concurrent_sessions,
+        "max_session_seconds": demo_protection.max_session_seconds,
+        "max_enterprise_retrievals_per_session": demo_protection.max_retrievals_per_session,
+        "max_total_enterprise_retrievals": demo_protection.max_total_retrievals,
+    }
+)
 logger.info(
     "PlantPulse startup config: auth_mode=%s enterprise=%s vertex=%s "
     "developer_api_key_present=%s project=%s location=%s model=%s "
@@ -172,14 +192,47 @@ class SessionMetricsRequest(BaseModel):
     notes: str | None = None
 
 
+class DemoAccessRequest(BaseModel):
+    access_code: str
+
+
+class ReviewerAccessRequest(BaseModel):
+    reviewer_token: str
+
+
+def _request_token(request: Request) -> str | None:
+    return request.cookies.get("plantpulse_demo_access")
+
+
+def _require_access(request: Request, session_id: str | None = None) -> None:
+    if not demo_protection.required:
+        return
+    token = _request_token(request)
+    if not demo_protection.validate_token(token):
+        raise HTTPException(status_code=401, detail="Demo access is required.")
+    if session_id is not None and not demo_protection.authorize_session(token, session_id):
+        raise HTTPException(status_code=403, detail="This session is not owned by the current demo access.")
+
+
 @app.get("/")
 async def index() -> FileResponse:
-    return FileResponse(FRONTEND_PATH)
+    return FileResponse(FRONTEND_PATH, headers=FRONTEND_CACHE_HEADERS)
 
 
 @app.get("/transcript-store.js")
 async def transcript_store() -> FileResponse:
-    return FileResponse(PROJECT_ROOT / "frontend" / "transcript-store.js")
+    return FileResponse(
+        PROJECT_ROOT / "frontend" / "transcript-store.js",
+        headers=FRONTEND_CACHE_HEADERS,
+    )
+
+
+@app.get("/live-runtime.js")
+async def live_runtime() -> FileResponse:
+    return FileResponse(
+        PROJECT_ROOT / "frontend" / "live-runtime.js",
+        headers=FRONTEND_CACHE_HEADERS,
+    )
 
 
 @app.get("/api/health")
@@ -187,22 +240,79 @@ async def health() -> dict[str, object]:
     return {"status": "ok", "agent": root_agent.name, "config": STARTUP_CONFIG}
 
 
+@app.get("/api/demo/status")
+async def demo_status(request: Request) -> dict[str, bool]:
+    return {
+        "access_required": demo_protection.required,
+        "access_granted": demo_protection.validate_token(_request_token(request)),
+    }
+
+
+@app.post("/api/demo/access")
+async def demo_access(request: Request, response: Response, payload: DemoAccessRequest) -> dict[str, str]:
+    token = demo_protection.issue_access(payload.access_code)
+    if token is None:
+        raise HTTPException(status_code=401, detail="Invalid demo access code.")
+    response.set_cookie(
+        "plantpulse_demo_access",
+        token,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="lax",
+        max_age=12 * 60 * 60,
+    )
+    return {"status": "GRANTED"}
+
+
+@app.post("/api/reviewer-access")
+async def reviewer_access(request: Request, response: Response, payload: ReviewerAccessRequest) -> dict[str, str]:
+    """Exchange a fragment-only reviewer secret for the normal demo cookie."""
+
+    token = demo_protection.issue_reviewer_access(payload.reviewer_token)
+    if token is None:
+        raise HTTPException(status_code=404, detail="Reviewer link unavailable.")
+    response.set_cookie(
+        "plantpulse_demo_access",
+        token,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="lax",
+        max_age=12 * 60 * 60,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"status": "GRANTED"}
+
+
 @app.get("/api/work-orders")
-async def work_orders() -> dict[str, object]:
+async def work_orders(request: Request, session_id: str | None = None) -> dict[str, object]:
+    if demo_protection.required:
+        if not session_id:
+            raise HTTPException(status_code=400, detail="session_id is required for the protected demo.")
+        _require_access(request, session_id)
+        return {"work_orders": get_work_order_service().list_work_orders_for_session(session_id)}
+    _require_access(request)
     return {"work_orders": get_work_order_service().list_work_orders()}
 
 
 @app.get("/api/session/{session_id}/summary")
-async def session_summary(session_id: str) -> dict[str, object]:
-    database = Database()
-    database.initialize()
+async def session_summary(request: Request, session_id: str) -> dict[str, object]:
+    _require_access(request, session_id)
+    event_store = get_event_store()
+    event_store.initialize()
     service = get_work_order_service()
+    current_work_orders = service.list_work_orders_for_session(session_id)
+    current_numbers = {item["work_order_number"] for item in current_work_orders}
+    all_work_orders = current_work_orders if demo_protection.required else service.list_work_orders()
     return {
         "session_id": session_id,
         "pending_actions": service.list_pending_actions(session_id),
-        "retrievals": database.retrievals_for_session(session_id),
-        "work_orders": service.list_work_orders(),
-        "metrics": database.metrics_for_session(session_id),
+        "retrievals": event_store.retrievals_for_session(session_id),
+        "work_orders": current_work_orders,
+        "historical_work_orders": [
+            item for item in all_work_orders
+            if item["work_order_number"] not in current_numbers
+        ],
+        "metrics": event_store.metrics_for_session(session_id),
     }
 
 
@@ -226,15 +336,16 @@ def _validate_metric_values(request: SessionMetricsRequest) -> None:
 
 
 @app.post("/api/session/metrics")
-async def record_session_metrics(request: SessionMetricsRequest) -> dict[str, object]:
+async def record_session_metrics(request: SessionMetricsRequest, http_request: Request) -> dict[str, object]:
     """Persist browser-observed evaluation values; omitted values stay null."""
 
     if not request.session_id.strip():
         raise HTTPException(status_code=400, detail="session_id is required")
+    _require_access(http_request, request.session_id)
     _validate_metric_values(request)
-    database = Database()
-    database.initialize()
-    metric = database.record_session_metrics(
+    event_store = get_event_store()
+    event_store.initialize()
+    metric = event_store.record_session_metrics(
         session_id=request.session_id,
         recorded_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         first_audio_ms=request.first_audio_ms,
@@ -254,7 +365,8 @@ async def record_session_metrics(request: SessionMetricsRequest) -> dict[str, ob
 
 
 @app.get("/api/pending/{pending_action_id}/playback-token")
-async def playback_token(pending_action_id: str, session_id: str) -> dict[str, str]:
+async def playback_token(request: Request, pending_action_id: str, session_id: str) -> dict[str, str]:
+    _require_access(request, session_id)
     try:
         action = get_work_order_service().get_pending(
             pending_action_id,
@@ -268,7 +380,8 @@ async def playback_token(pending_action_id: str, session_id: str) -> dict[str, s
 
 
 @app.post("/api/readback/complete")
-async def complete_readback(request: ReadbackCompletionRequest) -> dict[str, object]:
+async def complete_readback(request: ReadbackCompletionRequest, http_request: Request) -> dict[str, object]:
+    _require_access(http_request, request.session_id)
     result = complete_readback_after_playback(
         pending_action_id=request.pending_action_id,
         session_id=request.session_id,
@@ -281,7 +394,8 @@ async def complete_readback(request: ReadbackCompletionRequest) -> dict[str, obj
 
 
 @app.post("/api/readback/interrupt")
-async def interrupt_readback(request: ReadbackInterruptRequest) -> dict[str, object]:
+async def interrupt_readback(request: ReadbackInterruptRequest, http_request: Request) -> dict[str, object]:
+    _require_access(http_request, request.session_id)
     result = invalidate_readback_after_interrupt(
         pending_action_id=request.pending_action_id,
         session_id=request.session_id,
@@ -307,6 +421,15 @@ async def _ensure_session(user_id: str, session_id: str) -> None:
 @app.websocket("/ws/{user_id}/{session_id}")
 async def live_websocket(websocket: WebSocket, user_id: str, session_id: str) -> None:
     await websocket.accept()
+    access_token = websocket.cookies.get("plantpulse_demo_access")
+    if not demo_protection.bind_session(access_token, session_id, user_id):
+        await websocket.send_json({"serverError": "Demo access is required for this voice session."})
+        await websocket.close(code=1008)
+        return
+    if not demo_protection.register_live_session(access_token, session_id):
+        await websocket.send_json({"serverError": "The demo is currently serving another live session."})
+        await websocket.close(code=1013)
+        return
     await _ensure_session(user_id, session_id)
     live_request_queue = LiveRequestQueue()
     run_config = RunConfig(
@@ -360,7 +483,7 @@ async def live_websocket(websocket: WebSocket, user_id: str, session_id: str) ->
                 # action without a finalized utterance recorded here.
                 input_transcription = payload.get("inputTranscription") or {}
                 if input_transcription.get("finished") and input_transcription.get("text"):
-                    Database().record_user_utterance(
+                    get_event_store().record_user_utterance(
                         session_id=session_id,
                         text=str(input_transcription["text"]),
                         captured_at=datetime.now(timezone.utc).isoformat(timespec="microseconds"),
@@ -375,16 +498,21 @@ async def live_websocket(websocket: WebSocket, user_id: str, session_id: str) ->
 
     upstream = asyncio.create_task(upstream_task())
     downstream = asyncio.create_task(downstream_task())
+    session_timeout = asyncio.create_task(asyncio.sleep(demo_protection.max_session_seconds))
     try:
         done, pending = await asyncio.wait(
-            {upstream, downstream},
+            {upstream, downstream, session_timeout},
             return_when=asyncio.FIRST_COMPLETED,
         )
+        if session_timeout in done and websocket.client_state.name == "CONNECTED":
+            await websocket.send_json({"serverError": "The three-minute demo session limit was reached."})
+            await websocket.close(code=1000)
         for task in pending:
             task.cancel()
         await asyncio.gather(*done, *pending, return_exceptions=True)
     finally:
         live_request_queue.close()
-        for task in (upstream, downstream):
+        demo_protection.release_live_session(session_id)
+        for task in (upstream, downstream, session_timeout):
             if not task.done():
                 task.cancel()

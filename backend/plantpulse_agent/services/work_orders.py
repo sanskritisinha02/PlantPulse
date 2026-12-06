@@ -117,14 +117,25 @@ def classify_confirmation(value: str) -> ConfirmationDecision:
     if negative:
         return ConfirmationDecision.EXPLICIT_NO
 
-    if text in {"yes", "haan", "ha", "हाँ", "हां"}:
+    affirmatives = {"yes", "yeah", "yep", "haan", "ha", "हाँ", "हां"}
+    actions = {
+        "confirm",
+        "confirmed",
+        "confirm karo",
+        "confirm kar do",
+        "create",
+        "create karo",
+        "bana",
+        "banao",
+        "bana do",
+        "execute",
+        "execute karo",
+    }
+    if text in affirmatives or text in actions:
         return ConfirmationDecision.EXPLICIT_YES
 
-    affirmative = re.search(r"\b(yes|haan|ha|हाँ|हां)\b", text)
-    action = re.search(r"\b(confirm|confirmed|create|bana|banao|bana do|execute|kar do)\b", text)
-    if affirmative and action:
-        return ConfirmationDecision.EXPLICIT_YES
-    if re.search(r"\b(confirm|confirmed|confirm karo)\b", text):
+    words = text.split()
+    if words and words[0] in affirmatives and " ".join(words[1:]) in actions:
         return ConfirmationDecision.EXPLICIT_YES
     return ConfirmationDecision.AMBIGUOUS
 
@@ -517,6 +528,27 @@ class WorkOrderService:
         rows = self.database.fetch_all(
             "SELECT * FROM work_orders ORDER BY id DESC LIMIT ?",
             (limit,),
+        )
+        return [dict(row) for row in rows]
+
+    def list_work_orders_for_session(
+        self,
+        session_id: str,
+        limit: int = 20,
+    ) -> list[dict[str, object]]:
+        """Return work orders executed from proposals in one session."""
+
+        rows = self.database.fetch_all(
+            """
+            SELECT DISTINCT w.*
+            FROM work_orders AS w
+            JOIN pending_work_orders AS p
+              ON p.executed_work_order_id = w.id
+            WHERE p.session_id = ?
+            ORDER BY w.id DESC
+            LIMIT ?
+            """,
+            (session_id, limit),
         )
         return [dict(row) for row in rows]
 

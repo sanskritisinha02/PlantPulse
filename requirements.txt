@@ -2,3 +2,7 @@
 # The exact version used for the first milestone smoke test.
 google-adk==2.16.0
 python-dotenv==1.2.4
+google-cloud-discoveryengine==0.20.8
+google-cloud-firestore==2.34.2
+fastapi==0.165.2
+uvicorn==0.55.0

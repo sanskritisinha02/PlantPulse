@@ -6,7 +6,27 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function normalize(value) {
-    return String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return String(value || '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s']+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function collapseRepeatedText(value) {
+    const text = String(value || '').trim();
+    if (!text) return '';
+    const words = text.split(/\s+/);
+    for (let size = Math.floor(words.length / 2); size >= 2; size -= 1) {
+      const left = normalize(words.slice(0, size).join(' '));
+      const right = normalize(words.slice(size, size * 2).join(' '));
+      if (left && left === right) {
+        const suffix = words.slice(size * 2).join(' ');
+        return `${words.slice(0, size).join(' ')}${suffix ? ` ${suffix}` : ''}`.trim();
+      }
+    }
+    return text;
   }
 
   function mergeText(current, incoming) {
@@ -39,6 +59,7 @@
       this.messages = [];
       this.turnCounter = 0;
       this.finalKeys = new Set();
+      this.finalizedTurns = new Set();
     }
 
     beginUserTurn() {
@@ -47,12 +68,14 @@
     }
 
     upsert(speaker, text, finished, turnId) {
-      const clean = String(text || '').trim();
+      const clean = collapseRepeatedText(text);
       if (!clean) return false;
       const turn = turnId || 'turn-unknown';
       const normalized = normalize(clean);
       const finalKey = `${speaker}|${turn}|${normalized}`;
-      if (finished && this.finalKeys.has(finalKey)) return false;
+      const turnKey = `${speaker}|${turn}`;
+      if (finished && (this.finalKeys.has(finalKey) || this.finalizedTurns.has(turnKey))) return false;
+      if (!finished && this.finalizedTurns.has(turnKey)) return false;
 
       let index = this.messages.findIndex(
         (message) => message.speaker === speaker && message.turnId === turn,
@@ -61,10 +84,13 @@
         this.messages.push({ speaker, turnId: turn, text: clean, partial: !finished });
       } else {
         const message = this.messages[index];
-        message.text = mergeText(message.text, clean);
+        message.text = finished && message.partial ? clean : mergeText(message.text, clean);
         message.partial = !finished;
       }
-      if (finished) this.finalKeys.add(finalKey);
+      if (finished) {
+        this.finalKeys.add(finalKey);
+        this.finalizedTurns.add(turnKey);
+      }
       return true;
     }
 

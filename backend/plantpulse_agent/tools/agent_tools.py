@@ -1,13 +1,15 @@
-"""ADK function tools for the local PlantPulse prototype.
+"""ADK function tools for the PlantPulse prototype.
 
-The knowledge tool is deliberately a local synthetic fallback until a licensed
-Gemini Enterprise app/data store is available. Work-order execution remains
-behind the SQLite service's server-side confirmation checks.
+The retrieval provider is configured explicitly and reports whether results
+came from Gemini Enterprise Search or the labeled local synthetic fallback.
+Work-order execution uses SQLite locally and Firestore when the deployment
+storage provider is explicitly selected.
 """
 
 from __future__ import annotations
 
 import os
+import logging
 import re
 import time
 from datetime import datetime, timezone
@@ -17,7 +19,12 @@ from uuid import uuid4
 from google.adk.tools import ToolContext
 
 from ..services.database import Database
-from ..services.enterprise_search import EnterpriseSearchUnavailable, search_enterprise
+from ..services.demo_protection import get_demo_protection
+from ..services.enterprise_search import (
+    EnterpriseSearchUnavailable,
+    search_discovery_engine,
+    search_enterprise,
+)
 from ..services.work_orders import (
     ConfirmationRejected,
     InvalidReadback,
@@ -26,6 +33,7 @@ from ..services.work_orders import (
     SessionMismatch,
     WorkOrderService,
 )
+from ..services.firestore import create_event_store, create_work_order_service
 from .knowledge import (
     RETRIEVAL_MODE,
     known_document_ids,
@@ -34,17 +42,30 @@ from .knowledge import (
 )
 
 
-_work_order_service: WorkOrderService | None = None
-_retrieval_database = Database()
+_work_order_service: Any | None = None
+_retrieval_database = create_event_store()
+logger = logging.getLogger("plantpulse.agent_tools")
 
 
-def get_work_order_service() -> WorkOrderService:
-    """Return the process-level SQLite service used by ADK tools."""
+def get_work_order_service() -> Any:
+    """Return the configured durable work-order service.
+
+    SQLite remains the default. Cloud Run sets ``PLANTPULSE_STORAGE_PROVIDER``
+    to ``firestore`` so proposal state and execution idempotency survive an
+    instance restart.
+    """
 
     global _work_order_service
     if _work_order_service is None:
-        _work_order_service = WorkOrderService()
+        _work_order_service = create_work_order_service()
     return _work_order_service
+
+
+def get_event_store() -> Any:
+    """Return the configured audit, metrics, and utterance store."""
+
+    global _retrieval_database
+    return _retrieval_database
 
 
 def _session_id(tool_context: ToolContext) -> str:
@@ -189,22 +210,88 @@ def search_maintenance_knowledge(
     provider_error = ""
     provider = os.getenv("PLANTPULSE_RETRIEVAL_PROVIDER", "local").lower()
     enterprise_response: dict[str, Any] | None = None
-    if provider == "enterprise":
-        try:
-            enterprise_response = search_enterprise(
-                query,
-                equipment_id=equipment_id,
-                production_line=production_line,
-            )
-        except EnterpriseSearchUnavailable as error:
-            provider_error = str(error)
+    if provider in {"enterprise", "enterprise_streamassist"}:
+        protection = get_demo_protection()
+        if protection.required and not protection.consume_enterprise_retrieval(
+            getattr(getattr(tool_context, "session", None), "id", "")
+        ):
+            provider_error = "The Enterprise retrieval allowance for this demo is exhausted."
+        else:
+            try:
+                enterprise_response = search_enterprise(
+                    query,
+                    equipment_id=equipment_id,
+                    production_line=production_line,
+                )
+            except EnterpriseSearchUnavailable as error:
+                provider_error = str(error)
+                logger.warning(
+                    "enterprise_retrieval_failed provider=%s session_id=%s "
+                    "error_type=%s error=%s",
+                    provider,
+                    getattr(getattr(tool_context, "session", None), "id", ""),
+                    type(error).__name__,
+                    str(error)[:500],
+                )
+            except Exception as error:  # pragma: no cover - provider/network dependent
+                provider_error = f"{type(error).__name__}: {str(error)[:300]}"
+                logger.warning(
+                    "enterprise_retrieval_failed provider=%s session_id=%s "
+                    "error_type=%s error=%s",
+                    provider,
+                    getattr(getattr(tool_context, "session", None), "id", ""),
+                    type(error).__name__,
+                    str(error)[:500],
+                )
+    elif provider in {"enterprise_search", "discovery_engine_search"}:
+        protection = get_demo_protection()
+        if protection.required and not protection.consume_enterprise_retrieval(
+            getattr(getattr(tool_context, "session", None), "id", "")
+        ):
+            provider_error = "The Enterprise retrieval allowance for this demo is exhausted."
+        else:
+            try:
+                enterprise_response = search_discovery_engine(
+                    query,
+                    equipment_id=equipment_id,
+                    production_line=production_line,
+                )
+            except EnterpriseSearchUnavailable as error:
+                provider_error = str(error)
+                logger.warning(
+                    "enterprise_retrieval_failed provider=%s session_id=%s "
+                    "error_type=%s error=%s",
+                    provider,
+                    getattr(getattr(tool_context, "session", None), "id", ""),
+                    type(error).__name__,
+                    str(error)[:500],
+                )
+            except Exception as error:  # pragma: no cover - provider/network dependent
+                provider_error = f"{type(error).__name__}: {str(error)[:300]}"
+                logger.warning(
+                    "enterprise_retrieval_failed provider=%s session_id=%s "
+                    "error_type=%s error=%s",
+                    provider,
+                    getattr(getattr(tool_context, "session", None), "id", ""),
+                    type(error).__name__,
+                    str(error)[:500],
+                )
 
     if enterprise_response is not None:
         retrieval_mode = enterprise_response["retrieval_mode"]
         grounding_status = enterprise_response["grounding_status"]
         retrieval_provider = enterprise_response["retrieval_provider"]
         result_dicts = enterprise_response["results"]
-        extra = {"enterprise_answer_text": enterprise_response.get("answer_text", "")}
+        extra = {
+            "enterprise_answer_text": enterprise_response.get("answer_text", ""),
+            "enterprise_latency_breakdown_ms": enterprise_response.get(
+                "latency_breakdown_ms", {}
+            ),
+            "enterprise_serving_config": enterprise_response.get("serving_config", ""),
+            "enterprise_raw_response_metadata": enterprise_response.get(
+                "raw_response_metadata", {}
+            ),
+        }
     else:
         local_results = search_synthetic_knowledge(
             query,
@@ -259,7 +346,13 @@ def search_maintenance_knowledge(
             "These are synthetic local documents. Do not describe them as "
             "Gemini Enterprise results or real industrial instructions."
             if retrieval_provider == "LOCAL_SYNTHETIC"
-            else "These results came from the configured Gemini Enterprise StreamAssist app."
+            else (
+                "These results came from the configured Gemini Enterprise "
+                "StreamAssist app."
+                if result_dicts
+                else "Gemini Enterprise responded without usable source citations; "
+                "no local results were substituted."
+            )
         ),
     }
     if provider_error:
@@ -383,6 +476,21 @@ def begin_work_order_readback(
         }
     except (PendingActionNotFound, SessionMismatch, InvalidTransition) as error:
         return {"status": "error", "message": str(error)}
+    except Exception as error:  # pragma: no cover - provider/storage dependent
+        logger.exception(
+            "work_order_readback_start_failed pending_action_id=%s session_id=%s "
+            "error_type=%s",
+            pending_action_id,
+            _session_id(tool_context),
+            type(error).__name__,
+        )
+        return {
+            "status": "error",
+            "message": (
+                "The server could not start the spoken read-back. Do not ask for "
+                "confirmation; the work order remains unexecutable."
+            ),
+        }
 
 
 def confirm_work_order(

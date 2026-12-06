@@ -38,24 +38,42 @@ small and reliable.
   recorded (`WO-0001`, then `WO-0002`).
 - [ ] Measure and record latency from the new dashboard during another approved
   Live run.
-- [ ] Confirm Gemini Enterprise license/app/data-store access in Cloud Console.
-- [ ] Grant/check the required Discovery Engine IAM permissions.
-- [ ] Ingest synthetic documents into an approved Gemini Enterprise data store.
+- [ ] Confirm the ADC account's Gemini Enterprise license assignment in Cloud
+  Console; the read-only user-license listing was empty.
+- [ ] Confirm caller IAM permissions; the narrow permission test was limited
+  by the disabled Cloud Resource Manager API.
+- [x] Create the global `plantpulse-maintenance-knowledge` data store and
+  import seven stable-ID synthetic documents (7 succeeded, 0 failed).
+- [x] Create the global `plantpulse` application connected to that data store.
+- [x] Install and pin `google-cloud-discoveryengine==0.20.8`.
 - [x] Implement `AssistantServiceClient.stream_assist()` behind a separate
-  adapter; retain the local fallback if cloud retrieval is unavailable.
+  adapter and parse current citation/reference fields; retain the local
+  fallback if cloud retrieval is unavailable.
+- [x] Run the second approved citation smoke test against the corrected parser;
+  the API returned answer text but zero usable citations.
+- [x] Preserve StreamAssist as experimental; its citationless responses are not
+  used as grounded evidence.
+- [x] Verify the existing `default_search` serving configuration read-only.
+- [x] Prepare a guarded direct Discovery Engine Search adapter with offline
+  metadata/provenance tests.
+- [x] Execute one corrected direct-search smoke test: five results validated
+  against the seven original synthetic documents in 5,161.76 ms.
+- [x] Enable `GEMINI_ENTERPRISE_DISCOVERY_ENGINE_SEARCH` as the runtime
+  provider with the local synthetic fallback retained.
 - [x] Investigate no-payment alternatives without provisioning them: Agent
   Search/Vertex AI Search and Vertex AI RAG Engine remain distinct from Gemini
   Enterprise and have their own pricing/access conditions.
 
-## Next smallest milestone after approval
+## Next smallest milestone after owner approval for another bounded call
 
 1. Obtain approval for one controlled custom-client Live run using the sequence
    in `docs/demo-checklist.md`; do not retry automatically.
 2. Measure the browser metrics and manually review transcript accuracy,
    citation correctness, and any controlled-noise behavior.
-3. If Enterprise access is later provided without personal payment, install the
-   optional client and use the existing app/data store only; otherwise retain
-   the honest local fallback.
+3. Resolve the ungrounded StreamAssist response and validate returned source
+   IDs/passages against the seven indexed documents. Only then consider setting
+   `PLANTPULSE_RETRIEVAL_PROVIDER=enterprise`; retain the honest local
+   fallback until that condition is met.
 
 ## Exact voice smoke-test commands
 
